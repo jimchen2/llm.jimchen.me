@@ -72,13 +72,30 @@ Settings → Theme switches the appearance and remembers the choice in a
 - **Dark** — Dark Reader over the original layout.
 - **Brutalist** — opt-in black/white/acid-yellow hard-edged stylesheet
   (`app/brutalist.css`).
-- **Telegram** — opt-in replica of Telegram Web's light theme
-  (`app/telegram.css`): white chat list with round avatars, patterned
-  wallpaper, white incoming / pale green `#e1ffc7` outgoing bubbles with tails
-  and timestamps, a contact header with the model name, and a floating composer
-  with a round blue paper-plane send button. Only the Telegram theme shows the
-  chat header and per-message times; the other themes hide them. It also speaks
-  Telegram's own interaction language:
+- **Telegram** — opt-in replica of **Telegram Web A**
+  ([web.telegram.org/a](https://web.telegram.org/a), the client in
+  [`Ajaxy/telegram-tt`](https://github.com/Ajaxy/telegram-tt)), built from that
+  client's own design tokens in `app/telegram.css`:
+  - the current **island layout** — the chat list is a floating white card
+    (1.5rem radius, 1rem inset, faint shadow) and the contact header is a
+    floating white pill (2rem radius, 3rem high) over the chat wallpaper;
+  - Web A's current default light wallpaper (green `#bdcd8c` → `#c5d3b0`
+    gradient with faint white doodles, soft-light at ~34%);
+  - Roboto-first 16px type, 1rem chat-list rows with 3.375rem peer avatars,
+    hairline dividers, a solid blue selected row and a floating round blue
+    new-chat button in the chat list;
+  - 0.9375rem message bubbles (white incoming, pale green `#e1ffc7` outgoing)
+    with Web A's 9×18 bubble tail, grouped-message corners, `#3c7eb0` sender
+    names and `#52525299` / `#3f8c00cc` timestamps with green double checks;
+    short conversations sit against the composer the way a Telegram chat
+    does, and the list fades out under the floating header;
+  - the composer as a white pill with a squared-off bottom-right corner plus a
+    separate 3rem round blue paper-plane send button over the wallpaper;
+  - Web A menus, dialogs (2rem radius, uppercase accent pills), forms and
+    toasts.
+
+  Only the Telegram theme shows the chat header and per-message times; the
+  other themes hide them. It also speaks Telegram's own interaction language:
   - **The chat-list circle says what kind of conversation a row is.** Each
     mode gets its own Telegram avatar color and glyph (default `{ }`, Russian
     mode a pencil, short conversation mode a bolt, random mode a sparkle), and

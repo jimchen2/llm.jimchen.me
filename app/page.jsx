@@ -718,7 +718,10 @@ export default function App({ routeMode = "default" }) {
       </Modal>
 
       {/* Desktop Sidebar */}
-      <div className="d-none d-md-block flex-shrink-0" style={{ width: sidebarCollapsed ? "56px" : "280px" }}>
+      <div
+        className={`chat-sidebar-shell d-none d-md-block flex-shrink-0${sidebarCollapsed ? " is-collapsed" : ""}`}
+        style={{ width: sidebarCollapsed ? "56px" : "280px" }}
+      >
         {sidebarCollapsed ? (
           <div className="chat-sidebar-rail h-100 bg-dark border-end border-secondary p-2 d-flex justify-content-center align-items-start">
             <Button variant="outline-light" size="sm" onClick={() => setSidebarCollapsed(false)} aria-label="Expand sidebar" title="Expand sidebar">
