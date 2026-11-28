@@ -1,65 +1,149 @@
 /*
- * Opt-in "Telegram" appearance — a replica of Telegram Web's light theme
- * (web.telegram.org/a, theme-light). Every override is scoped behind the root
- * theme attribute, so the existing light, Dark Reader and brutalist
- * appearances stay untouched.
+ * Opt-in "Telegram" appearance — a close replica of Telegram Web A
+ * (web.telegram.org/a), the client implemented in github.com/Ajaxy/telegram-tt.
  *
- * Palette follows Telegram Web A's own light-theme variables: white incoming
- * bubbles, pale green outgoing bubbles (#e1ffc7), blue accent and links
- * (#3390ec), green metadata on outgoing messages (#3f8c00), green sender
- * names (Telegram peer colors) and the classic light-blue wallpaper.
+ * The values below are taken from that client's own design tokens
+ * (src/styles/_variables.scss, src/styles/themes.json, src/styles/index.scss,
+ * src/components/main/Main.scss, MiddleHeader.scss, Chat.scss,
+ * message-content.scss and _composer-primitives.scss):
  *
- * Specificity notes: Bootstrap's color utilities (.bg-dark, .bg-light,
- * .text-light, ...) are !important. The rules below that paint page regions
- * are scoped with `.chat-app-root` and placed after the utility overrides so
- * they win on equal specificity; the portaled offcanvas is styled directly.
+ *   - "island" layout: the chat list is a floating white card (1.5rem radius,
+ *     1rem inset, faint shadow) over the chat wallpaper; the contact header is
+ *     a floating white pill (2rem radius) over the same wallpaper;
+ *   - the current default light wallpaper: a soft green gradient
+ *     (#bdcd8c / #8eba89 / #83b28f / #c5d3b0) with faint green doodles;
+ *   - Roboto-first 16px typography, 1rem list rows, 52px/54px avatars;
+ *   - 0.9375rem message bubbles (white incoming, #e1ffc7 outgoing) with an
+ *     18px tail, #52525299 / #3f8c00cc metadata and orange-free blue accents;
+ *   - a white composer pill with a squared-off bottom-right corner and a
+ *     separate round blue send button, like the current Web A composer;
+ *   - menus, dialogs, forms, toasts and scrollbars with Web A geometry.
+ *
+ * Everything is scoped behind the root theme attribute, so the existing light,
+ * Dark Reader and brutalist appearances stay untouched.
+ *
+ * Specificity notes: Bootstrap's color utilities (.bg-dark, .bg-light, ...)
+ * are !important and several layout paddings are !important as well, so the
+ * rules below are scoped with `.chat-app-root` / `html[data-theme="telegram"]`
+ * and repeat Bootstrap's own !important where needed.
  */
+
 html[data-theme="telegram"] {
   color-scheme: light;
-  --tg-blue: #3390ec;
-  --tg-blue-hover: #2b7fd4;
-  --tg-link: #3390ec;
+
+  /* Accent (themes.json: --color-primary / --color-primary-shade) */
+  --tg-primary: #3390ec;
+  --tg-primary-shade: #2f84d9;
+  --tg-primary-darker: #2b79c6;
+  --tg-primary-tint: rgba(51, 144, 236, 0.1);
+  --tg-primary-tint-hover: rgba(51, 144, 236, 0.2);
+
+  /* App surfaces */
+  --tg-background: #ffffff;
+  --tg-background-secondary: #f4f4f5;
+  --tg-background-secondary-accent: #e4e4e5;
+  --tg-background-sidebar: #e4e4e5;
+  --tg-chat-hover: #f4f4f5;
+  --tg-chat-active: #3390ec;
+  --tg-item-active: #ededed;
+
+  /* Text + iconography */
+  --tg-text: #000000;
+  --tg-text-secondary: #707579;
+  --tg-text-meta: #686c72;
+  --tg-text-placeholder: #a2acb4;
+  --tg-icon-secondary: #707579;
+  --tg-list-icon: #abafb1;
+  --tg-borders: #dadce0;
+  --tg-borders-input: #dadce0;
+  --tg-dividers: #c8c6cc;
+  --tg-menu-separator: rgba(0, 0, 0, 0.1);
+  --tg-error: #ff3b30;
+  --tg-green: #00c73e;
+  --tg-text-green: #4fae4e;
+
+  /* Message bubbles (DESIGN.md message palette, light) */
   --tg-in-bg: #ffffff;
   --tg-out-bg: #e1ffc7;
-  --tg-text: #000000;
-  --tg-out-time: rgba(63, 140, 0, 0.8);
-  --tg-in-time: rgba(82, 82, 82, 0.6);
-  --tg-sender: #46ba43;
+  --tg-in-text: #000000;
+  --tg-out-text: #000000;
+  --tg-in-meta: rgba(82, 82, 82, 0.6);
+  --tg-out-meta: rgba(63, 140, 0, 0.8);
+  --tg-out-accent: #3f8c00;
+  --tg-username: #3c7eb0;
+  --tg-link: #3390ec;
+  --tg-out-link: #3f8c00;
   --tg-code: #4a729a;
-  --tg-code-own: #3f8c00;
+  --tg-code-own: #3c7940;
   --tg-code-bg: rgba(112, 117, 121, 0.08);
-  --tg-chatlist-bg: #ffffff;
-  --tg-chatlist-hover: #f4f4f5;
-  --tg-divider: #dadce0;
-  --tg-muted: #707579;
-  --tg-faint: #a2acb4;
-  --tg-danger: #ff3b30;
-  --tg-font: "Segoe UI", Roboto, -apple-system, BlinkMacSystemFont, "Helvetica Neue",
-    Arial, "Noto Sans", sans-serif;
-  --tg-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono",
-    monospace;
-  /* Faint white doodles over soft sky gradients: the classic Telegram
-     day-theme wallpaper. */
-  --tg-wallpaper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.34' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M26 44l34 12-16 22-7-13z'/%3E%3Cpath d='M60 56L44 78'/%3E%3Cpath d='M118 30c-4-7-15-5-15 4 0 7 15 15 15 15s15-8 15-15c0-9-11-11-15-4z'/%3E%3Cpath d='M196 28h20M206 18v20'/%3E%3Cpath d='M38 118a9 9 0 0 1 9-9 12 12 0 0 1 22 4 8 8 0 0 1 1 16H47a9 9 0 0 1-9-11z'/%3E%3Ccircle cx='160' cy='104' r='13'/%3E%3Cpath d='M154 104h1M165 104h1M154 110c3 3 9 3 12 0'/%3E%3Cpath d='M228 92c-8 0-12 5-12 12v10l6-4h12c8 0 12-5 12-12s-6-6-18-6z'/%3E%3Cpath d='M22 196c4-6 12-6 16 0 4-6 12-6 16 0'/%3E%3Cpath d='M96 160c8-8 22-8 30 0M126 160c8-8 22-8 30 0'/%3E%3Cpath d='M190 180l-10 26 14-6 14 6-10-26z'/%3E%3Cpath d='M60 232h24M72 220v24'/%3E%3Cpath d='M148 214a10 10 0 1 0 20 0 10 10 0 1 0-20 0M168 214l8 8'/%3E%3Cpath d='M224 232c-5 0-8 3-8 8v10l4-3h8c5 0 8-3 8-8'/%3E%3C/g%3E%3Cg fill='%23ffffff' fill-opacity='0.3'%3E%3Ccircle cx='92' cy='92' r='3.5'/%3E%3Ccircle cx='132' cy='196' r='3'/%3E%3Ccircle cx='214' cy='146' r='3.5'/%3E%3Ccircle cx='40' cy='168' r='2.5'/%3E%3Ccircle cx='176' cy='40' r='2.5'/%3E%3C/g%3E%3C/svg%3E");
-  --tg-send: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath fill='%23ffffff' d='M3.4 20.4l17.4-7.9c.8-.4.8-1.6 0-2L3.4 2.6c-.7-.3-1.4.3-1.3 1l1 5.6 9.6 1.6-9.6 1.6-1 5.6c-.1.7.6 1.3 1.3 1z'/%3E%3C/svg%3E");
+
+  /* Shadows (variables.scss) */
+  --tg-shadow-island: 0 1px 4px 0 rgba(0, 0, 0, 0.05);
+  --tg-shadow-pane: 0 1px 5px -1px rgba(0, 0, 0, 0.21);
+  --tg-shadow-footer: 0 1px 8px 1px rgba(0, 0, 0, 0.12);
+  --tg-shadow-menu: 0 4px 8px 2px rgba(114, 114, 114, 0.25);
+  /* MessageAppendix.tsx's feDropShadow: rgba(16, 35, 47, 0.15). */
+  --tg-default-shadow: rgba(16, 35, 47, 0.15);
+
+  /* Radii + layout widths (variables.scss) */
+  --tg-radius-island: 1.5rem;
+  --tg-radius-pane: 1.5rem;
+  --tg-radius-header: 2rem;
+  --tg-radius-list-item: 1rem;
+  --tg-radius-menu: 1rem;
+  --tg-radius-modal: 2rem;
+  --tg-radius-button: 1.75rem;
+  --tg-radius-default: 1rem;
+  --tg-radius-default-small: 0.625rem;
+  --tg-radius-messages: 0.9375rem;
+  --tg-radius-messages-small: 0.375rem;
+  --tg-radius-toast: 1rem;
+  --tg-messages-container-width: 47.5rem;
+  --tg-middle-panel-padding: 1rem;
+  --tg-middle-header-height: 3rem;
+  --tg-composer-height: 3rem;
+
+  /* Typography (index.scss) */
+  --tg-font: "Roboto", -apple-system, BlinkMacSystemFont, "Apple Color Emoji",
+    "Segoe UI", Oxygen, Ubuntu, Cantarell, "Fira Sans", "Droid Sans",
+    "Helvetica Neue", sans-serif;
+  --tg-font-mono: "Cascadia Mono", "Roboto Mono", "Droid Sans Mono", "SF Mono",
+    Menlo, "Ubuntu Mono", "Consolas", monospace;
+
+  /* The current default light wallpaper: green gradient + Telegram doodles,
+     blended soft-light at ~50% intensity, exactly like Web A's default theme. */
+  --tg-wallpaper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.34' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M26 44l34 12-16 22-7-13z'/%3E%3Cpath d='M60 56L44 78'/%3E%3Cpath d='M118 30c-4-7-15-5-15 4 0 7 15 15 15 15s15-8 15-15c0-9-11-11-15-4z'/%3E%3Cpath d='M206 18l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z'/%3E%3Cpath d='M38 118a9 9 0 0 1 9-9 12 12 0 0 1 22 4 8 8 0 0 1 1 16H47a9 9 0 0 1-9-11z'/%3E%3Ccircle cx='160' cy='104' r='12'/%3E%3Cpath d='M146 112c8 4 19 2 26-5'/%3E%3Cpath d='M154 104h.1M166 104h.1M155 110c3 3 9 3 12 0'/%3E%3Cpath d='M228 92c-8 0-12 5-12 12v10l6-4h12c8 0 12-5 12-12s-6-6-18-6z'/%3E%3Cpath d='M22 196c4-6 12-6 16 0 4-6 12-6 16 0'/%3E%3Ccircle cx='92' cy='196' r='5'/%3E%3Cpath d='M92 184v-4M92 212v-4M80 196h-4M108 196h-4M83 187l-3-3M104 208l-3-3M83 205l-3 3M104 184l-3 3'/%3E%3Cpath d='M96 148c8-8 22-8 30 0M126 148c8-8 22-8 30 0'/%3E%3Cpath d='M190 178l-10 26 14-6 14 6-10-26z'/%3E%3Cpath d='M210 158l3 7 7 .7-5 5 1.5 7-6.5-3.7-6.5 3.7 1.5-7-5-5 7-.7z'/%3E%3Cpath d='M60 232h24M72 220v24'/%3E%3Ccircle cx='160' cy='214' r='10'/%3E%3Cpath d='M156 214h.1M164 214h.1M156 219c2.6 2 5.4 2 8 0'/%3E%3Cpath d='M224 232c-5 0-8 3-8 8v10l4-3h8c5 0 8-3 8-8'/%3E%3Cpath d='M30 78l3 7 7 .7-5 5 1.5 7-6.5-3.7-6.5 3.7 1.5-7-5-5 7-.7z'/%3E%3C/g%3E%3Cg fill='%23ffffff' fill-opacity='0.3'%3E%3Ccircle cx='192' cy='52' r='3'/%3E%3Ccircle cx='132' cy='248' r='2.6'/%3E%3Ccircle cx='214' cy='146' r='3'/%3E%3Ccircle cx='40' cy='168' r='2.4'/%3E%3Ccircle cx='176' cy='40' r='2.4'/%3E%3Ccircle cx='24' cy='236' r='2.4'/%3E%3C/g%3E%3C/svg%3E");
+  --tg-send: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ffffff' d='M3.4 20.4l17.2-7.9c.8-.4.8-1.6 0-2L3.4 2.6c-.7-.3-1.4.3-1.3 1l1 5.6 9.6 1.6-9.6 1.6-1 5.6c-.1.7.6 1.3 1.3 1z'/%3E%3C/svg%3E");
+  /* MessageAppendix.tsx bubble tails, 9x18, drawn as masks. */
+  --tg-tail-in: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 18'%3E%3Cpath fill='%23000000' d='M3 17h6V0c-.193 2.84-.876 5.767-2.05 8.782-.904 2.325-2.446 4.485-4.625 6.48A1 1 0 003 17z'/%3E%3C/svg%3E");
+  --tg-tail-out: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 18'%3E%3Cpath fill='%23000000' d='M6 17H0V0c.193 2.84.876 5.767 2.05 8.782.904 2.325 2.446 4.485 4.625 6.48A1 1 0 016 17z'/%3E%3C/svg%3E");
 
   --bs-body-color: var(--tg-text);
-  --bs-body-bg: var(--tg-chatlist-bg);
+  --bs-body-bg: var(--tg-background);
   --bs-body-font-family: var(--tg-font);
-  --bs-border-color: var(--tg-divider);
-  --bs-primary: var(--tg-blue);
+  --bs-border-color: var(--tg-borders);
+  --bs-primary: var(--tg-primary);
   --bs-primary-rgb: 51, 144, 236;
   --bs-link-color: var(--tg-link);
-  --bs-link-hover-color: var(--tg-blue-hover);
+  --bs-link-hover-color: var(--tg-primary-shade);
+  --bs-border-radius: var(--tg-radius-default);
 }
 
 html[data-theme="telegram"] body {
   color: var(--tg-text);
-  background: var(--tg-chatlist-bg);
+  background: var(--tg-background);
   font-family: var(--tg-font);
   font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+}
+
+html[data-theme="telegram"] input,
+html[data-theme="telegram"] textarea,
+html[data-theme="telegram"] .markdown-body {
+  user-select: text;
 }
 
 html[data-theme="telegram"] button,
@@ -75,63 +159,90 @@ html[data-theme="telegram"] ::selection {
 }
 
 html[data-theme="telegram"] :focus-visible {
-  outline: 2px solid var(--tg-blue);
+  outline: 2px solid var(--tg-primary);
   outline-offset: 2px;
 }
 
-/* ==================================================== */
-/* COLOR UTILITIES → TELEGRAM SURFACES                  */
-/* ==================================================== */
+/* ==================================================================== */
+/* WALLPAPER + APP SURFACE                                              */
+/* ==================================================================== */
+/* Web A paints the wallpaper behind the whole app and lets the chat list
+   and the contact header float above it as white "islands". */
 html[data-theme="telegram"] .chat-app-root {
   color: var(--tg-text);
-  background: var(--tg-chatlist-bg);
+  background-color: #aac192;
+  background-image:
+    var(--tg-wallpaper),
+    radial-gradient(circle at 14% 88%, #c5d3b0 0%, rgba(197, 211, 176, 0) 46%),
+    radial-gradient(circle at 84% 10%, #8eba89 0%, rgba(142, 186, 137, 0) 52%),
+    radial-gradient(circle at 72% 78%, #83b28f 0%, rgba(131, 178, 143, 0) 48%),
+    radial-gradient(circle at 34% 18%, #bdcd8c 0%, rgba(189, 205, 140, 0) 54%),
+    linear-gradient(160deg, #bdcd8c 0%, #a9c595 36%, #8fbb93 68%, #c5d3b0 100%);
+  background-size:
+    260px 260px,
+    auto,
+    auto,
+    auto,
+    auto,
+    auto;
+  background-attachment: fixed;
+  background-blend-mode: soft-light, normal, normal, normal, normal, normal;
 }
 
-html[data-theme="telegram"] .chat-app-root .bg-white {
+/* The middle pane is transparent so the wallpaper reaches the bubbles, the
+   header island and the composer. */
+html[data-theme="telegram"] .chat-app-root .chat-main {
+  color: var(--tg-text);
+  background: transparent !important;
+}
+
+/* ==================================================================== */
+/* UTILITY COLORS → TELEGRAM SURFACES                                   */
+/* ==================================================================== */
+/* `:where()` keeps these recolors at the lowest specificity: they apply to
+   Bootstrap utilities everywhere, but region rules further down (the
+   transparent chat pane, the transparent message list, the composer) still
+   win even though Bootstrap's utilities are !important. */
+html[data-theme="telegram"] .chat-app-root :where(.bg-white) {
   --bs-bg-opacity: 1;
-  background-color: var(--tg-chatlist-bg) !important;
+  background-color: var(--tg-background) !important;
 }
 
-html[data-theme="telegram"] .chat-app-root .bg-light {
+html[data-theme="telegram"] .chat-app-root :where(.bg-light) {
   --bs-bg-opacity: 1;
-  background-color: var(--tg-chatlist-hover) !important;
+  background-color: var(--tg-background-secondary) !important;
 }
 
-/* The sidebar's dark surfaces become the white Telegram chat list. */
-html[data-theme="telegram"] .chat-app-root .bg-dark {
+html[data-theme="telegram"] .chat-app-root :where(.bg-dark) {
   --bs-bg-opacity: 1;
-  background-color: var(--tg-chatlist-bg) !important;
+  background-color: var(--tg-background) !important;
 }
 
-html[data-theme="telegram"] .chat-app-root .text-light {
+html[data-theme="telegram"] .chat-app-root :where(.text-light),
+html[data-theme="telegram"] .chat-app-root :where(.text-dark) {
   color: var(--tg-text) !important;
 }
 
-html[data-theme="telegram"] .chat-app-root .text-dark {
-  color: var(--tg-text) !important;
+html[data-theme="telegram"] .chat-app-root :where(.text-secondary),
+html[data-theme="telegram"] .chat-app-root :where(.text-muted) {
+  color: var(--tg-text-secondary) !important;
 }
 
-html[data-theme="telegram"] .chat-app-root .text-secondary,
-html[data-theme="telegram"] .chat-app-root .text-muted {
-  color: var(--tg-muted) !important;
+html[data-theme="telegram"] .chat-app-root :where(.text-danger) {
+  color: var(--tg-error) !important;
 }
 
-html[data-theme="telegram"] .chat-app-root .text-danger {
-  color: var(--tg-danger) !important;
+html[data-theme="telegram"] .chat-app-root :where(.border-secondary),
+html[data-theme="telegram"] .chat-app-root :where(.border-top),
+html[data-theme="telegram"] .chat-app-root :where(.border-bottom),
+html[data-theme="telegram"] .chat-app-root :where(.border-end) {
+  border-color: var(--tg-borders) !important;
 }
 
-html[data-theme="telegram"] .chat-app-root .border-secondary,
-html[data-theme="telegram"] .chat-app-root .border-top,
-html[data-theme="telegram"] .chat-app-root .border-bottom,
-html[data-theme="telegram"] .chat-app-root .border-end {
-  border-color: var(--tg-divider) !important;
-}
-
-/* ==================================================== */
-/* BUTTONS                                              */
-/* ==================================================== */
-/* Telegram has no boxed chrome inside a chat: actions read as plain
-   text/icon buttons that light up on hover. */
+/* ==================================================================== */
+/* BUTTONS                                                              */
+/* ==================================================================== */
+/* Web A buttons are text/icon pills without boxed chrome. */
 html[data-theme="telegram"] .chat-app-root .btn,
 html[data-theme="telegram"] .modal .btn,
 html[data-theme="telegram"] .offcanvas .btn {
@@ -139,38 +250,38 @@ html[data-theme="telegram"] .offcanvas .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.3rem;
-  padding: 0.38rem 0.75rem;
-  color: var(--tg-blue);
+  gap: 0.375rem;
+  padding: 0.375rem 0.75rem;
+  color: var(--tg-primary);
   background: transparent;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--tg-radius-default-small);
   box-shadow: none;
   font-family: var(--tg-font);
-  font-size: 0.86rem;
+  font-size: 0.9375rem;
   font-weight: 500;
   line-height: 1.2;
   text-decoration: none;
-  transition: background-color 0.12s ease, color 0.12s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 html[data-theme="telegram"] .chat-app-root .btn:hover:not(:disabled),
 html[data-theme="telegram"] .modal .btn:hover:not(:disabled),
 html[data-theme="telegram"] .offcanvas .btn:hover:not(:disabled) {
-  color: var(--tg-blue);
-  background: rgba(51, 144, 236, 0.1);
+  color: var(--tg-primary);
+  background: var(--tg-primary-tint);
 }
 
 html[data-theme="telegram"] .chat-app-root .btn:active:not(:disabled),
 html[data-theme="telegram"] .modal .btn:active:not(:disabled),
 html[data-theme="telegram"] .offcanvas .btn:active:not(:disabled) {
-  background: rgba(51, 144, 236, 0.18);
+  background: var(--tg-primary-tint-hover);
 }
 
 html[data-theme="telegram"] .chat-app-root .btn:disabled,
 html[data-theme="telegram"] .modal .btn:disabled,
 html[data-theme="telegram"] .offcanvas .btn:disabled {
-  color: var(--tg-faint);
+  color: var(--tg-text-placeholder);
   background: transparent;
   opacity: 1;
 }
@@ -178,20 +289,24 @@ html[data-theme="telegram"] .offcanvas .btn:disabled {
 html[data-theme="telegram"] .chat-app-root .btn.btn-sm,
 html[data-theme="telegram"] .modal .btn.btn-sm,
 html[data-theme="telegram"] .offcanvas .btn.btn-sm {
-  padding: 0.22rem 0.5rem;
-  border-radius: 6px;
-  font-size: 0.78rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.5rem;
+  font-size: 0.8125rem;
 }
 
-/* Filled primary actions (Save Settings, Authenticate) keep Telegram's solid
-   blue button, as in dialog footers. */
+/* Filled actions (Save, Authenticate, Send-chat, edit Save) keep Web A's solid
+   accent with a pill radius and uppercase label. */
 html[data-theme="telegram"] .chat-app-root .btn-primary,
 html[data-theme="telegram"] .chat-app-root .btn-success,
 html[data-theme="telegram"] .modal .btn-primary,
 html[data-theme="telegram"] .modal .btn-success {
+  padding: 0.625rem 1.25rem;
   color: #ffffff;
-  background: var(--tg-blue);
-  border-radius: 8px;
+  background: var(--tg-primary);
+  border-radius: var(--tg-radius-button);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
 }
 
 html[data-theme="telegram"] .chat-app-root .btn-primary:hover:not(:disabled),
@@ -199,7 +314,7 @@ html[data-theme="telegram"] .chat-app-root .btn-success:hover:not(:disabled),
 html[data-theme="telegram"] .modal .btn-primary:hover:not(:disabled),
 html[data-theme="telegram"] .modal .btn-success:hover:not(:disabled) {
   color: #ffffff;
-  background: var(--tg-blue-hover);
+  background: var(--tg-primary-shade);
 }
 
 html[data-theme="telegram"] .chat-app-root .btn-outline-secondary,
@@ -208,7 +323,7 @@ html[data-theme="telegram"] .chat-app-root .btn-outline-primary,
 html[data-theme="telegram"] .chat-app-root .btn-secondary,
 html[data-theme="telegram"] .modal .btn-outline-secondary,
 html[data-theme="telegram"] .modal .btn-secondary {
-  color: var(--tg-blue);
+  color: var(--tg-primary);
   background: transparent;
   border: 0;
 }
@@ -216,33 +331,35 @@ html[data-theme="telegram"] .modal .btn-secondary {
 html[data-theme="telegram"] .chat-app-root .btn-outline-secondary:hover:not(:disabled),
 html[data-theme="telegram"] .chat-app-root .btn-outline-dark:hover:not(:disabled),
 html[data-theme="telegram"] .chat-app-root .btn-outline-primary:hover:not(:disabled),
-html[data-theme="telegram"] .modal .btn-outline-secondary:hover:not(:disabled) {
-  color: var(--tg-blue);
-  background: rgba(51, 144, 236, 0.1);
+html[data-theme="telegram"] .chat-app-root .btn-secondary:hover:not(:disabled),
+html[data-theme="telegram"] .modal .btn-outline-secondary:hover:not(:disabled),
+html[data-theme="telegram"] .modal .btn-secondary:hover:not(:disabled) {
+  color: var(--tg-primary);
+  background: var(--tg-primary-tint);
 }
 
 html[data-theme="telegram"] .chat-app-root .btn-outline-danger,
 html[data-theme="telegram"] .chat-app-root .btn-danger {
-  color: var(--tg-danger);
+  color: var(--tg-error);
   background: transparent;
   border: 0;
 }
 
 html[data-theme="telegram"] .chat-app-root .btn-outline-danger:hover:not(:disabled),
 html[data-theme="telegram"] .chat-app-root .btn-danger:hover:not(:disabled) {
-  color: var(--tg-danger);
+  color: var(--tg-error);
   background: rgba(255, 59, 48, 0.1);
 }
 
 html[data-theme="telegram"] .chat-app-root .btn-link {
   padding: 0 !important;
-  color: #939ba1;
+  color: var(--tg-list-icon);
   background: transparent;
   border: 0;
 }
 
 html[data-theme="telegram"] .chat-app-root .btn-link:hover:not(:disabled) {
-  color: var(--tg-muted);
+  color: var(--tg-text-secondary);
   background: transparent;
 }
 
@@ -254,61 +371,219 @@ html[data-theme="telegram"] .chat-app-root .btn-group > .btn {
   margin-left: 0;
 }
 
-/* ==================================================== */
-/* SIDEBAR (the Telegram chat list)                     */
-/* ==================================================== */
+/* ==================================================================== */
+/* CHAT LIST ISLAND                                                     */
+/* ==================================================================== */
+/* Web A's #LeftColumn: a floating white island, 1rem from the window edge,
+   rounded 1.5rem, with a barely-there shadow over the wallpaper. */
+html[data-theme="telegram"] .chat-app-root > .chat-sidebar-shell {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  margin: 1rem 0 1rem 1rem;
+  border-radius: var(--tg-radius-island);
+  background: var(--tg-background);
+  box-shadow: var(--tg-shadow-island);
+}
+
+/* Web A sizes the chat list at ~25vw within 16rem..26.5rem. The collapsed
+   rail keeps the folders-sidebar width (4.5rem). */
+html[data-theme="telegram"] .chat-app-root > .chat-sidebar-shell:not(.is-collapsed) {
+  width: clamp(16rem, 25vw, 26.5rem) !important;
+}
+
+html[data-theme="telegram"] .chat-app-root > .chat-sidebar-shell.is-collapsed {
+  width: 4.5rem !important;
+}
+
 html[data-theme="telegram"] .chat-app-root .chat-sidebar,
 html[data-theme="telegram"] .chat-mobile-sidebar .chat-sidebar {
+  position: relative;
   color: var(--tg-text) !important;
-  background: var(--tg-chatlist-bg) !important;
-  border-right: 1px solid var(--tg-divider) !important;
+  background: var(--tg-background) !important;
+  border: 0 !important;
+  font-size: 1rem;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-sidebar > .border-bottom,
-html[data-theme="telegram"] .chat-app-root .chat-sidebar > .border-top,
-html[data-theme="telegram"] .chat-mobile-sidebar .chat-sidebar > .border-bottom,
-html[data-theme="telegram"] .chat-mobile-sidebar .chat-sidebar > .border-top {
-  border-color: var(--tg-divider) !important;
-  border-width: 1px !important;
+/* The collapsed rail, styled like Web A's folder rail: a white strip with
+   round icon buttons. */
+html[data-theme="telegram"] .chat-app-root .chat-sidebar-rail {
+  color: var(--tg-text);
+  background: var(--tg-background) !important;
+  border: 0 !important;
+  padding: 0.875rem 0.5rem !important;
+  align-items: flex-start;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-sidebar > .border-bottom {
-  padding: 0.75rem !important;
-}
-
-html[data-theme="telegram"] .chat-app-root .chat-sidebar > .border-bottom .d-grid {
-  gap: 0.4rem !important;
-}
-
-/* "+ New Chat" becomes a blue Telegram pill; the collapse chevron becomes a
-   quiet round icon button. */
-html[data-theme="telegram"] .chat-sidebar .btn-outline-light,
-html[data-theme="telegram"] .chat-mobile-sidebar .btn-outline-light {
-  color: var(--tg-blue) !important;
-  background: rgba(51, 144, 236, 0.08);
-  border: 0;
-  border-radius: 999px;
-  font-weight: 600;
-}
-
-html[data-theme="telegram"] .chat-sidebar .btn-outline-light:hover:not(:disabled),
-html[data-theme="telegram"] .chat-mobile-sidebar .btn-outline-light:hover:not(:disabled) {
-  color: var(--tg-blue) !important;
-  background: rgba(51, 144, 236, 0.16);
-}
-
-html[data-theme="telegram"] .chat-sidebar .btn-outline-light.w-100,
-html[data-theme="telegram"] .chat-mobile-sidebar .btn-outline-light.w-100 {
-  justify-content: center;
-  padding: 0.5rem 0.9rem;
-}
-
-html[data-theme="telegram"] .chat-sidebar .btn-outline-light:not(.w-100),
-html[data-theme="telegram"] .chat-mobile-sidebar .btn-outline-light:not(.w-100) {
-  width: 28px;
-  height: 28px;
+html[data-theme="telegram"] .chat-app-root .chat-sidebar-rail .btn-outline-light {
+  width: 2.5rem;
+  height: 2.5rem;
   padding: 0;
+  color: var(--tg-text-secondary);
+  background: transparent;
+  border: 0;
   border-radius: 50%;
+  font-size: 0;
+}
+
+html[data-theme="telegram"] .chat-app-root .chat-sidebar-rail .btn-outline-light span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  font-size: 0;
+}
+
+html[data-theme="telegram"] .chat-app-root .chat-sidebar-rail .btn-outline-light span::before {
+  content: "";
+  width: 1.125rem;
+  height: 0.125rem;
+  border-radius: 0.125rem;
+  background: currentColor;
+  box-shadow: 0 -0.375rem 0 currentColor, 0 0.375rem 0 currentColor;
+}
+
+html[data-theme="telegram"] .chat-app-root .chat-sidebar-rail .btn-outline-light:hover:not(:disabled) {
+  color: var(--tg-text);
+  background: var(--tg-chat-hover);
+}
+
+/* ---- Chat-list header (Web A #LeftMainHeader / .left-header) ---- */
+html[data-theme="telegram"] .chat-sidebar .chat-sidebar-header,
+html[data-theme="telegram"] .chat-mobile-sidebar .chat-sidebar-header {
+  position: static;
+  display: flex !important;
+  flex: 0 0 auto;
+  align-items: center;
+  height: 4rem;
+  padding: 0.5rem 0.8125rem !important;
+  gap: 0.25rem;
+  border: 0 !important;
+  background: transparent;
+}
+
+html[data-theme="telegram"] .chat-sidebar .chat-sidebar-collapse-wrap {
+  order: 0;
+  display: flex !important;
+  flex: 0 0 auto;
+  justify-content: flex-start !important;
+}
+
+html[data-theme="telegram"] .chat-sidebar .chat-sidebar-collapse.btn {
+  width: 2.5rem;
+  min-width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  color: var(--tg-text-secondary);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+}
+
+html[data-theme="telegram"] .chat-sidebar .chat-sidebar-collapse.btn:hover:not(:disabled) {
+  color: var(--tg-text);
+  background: var(--tg-chat-hover);
+}
+
+/* The collapse chevron becomes the three-line menu glyph Web A shows at the
+   left of the chat-list header. */
+html[data-theme="telegram"] .chat-sidebar .chat-sidebar-collapse.btn > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  font-size: 0;
+}
+
+html[data-theme="telegram"] .chat-sidebar .chat-sidebar-collapse.btn > span::before {
+  content: "";
+  width: 1.125rem;
+  height: 0.125rem;
+  border-radius: 0.125rem;
+  background: currentColor;
+  box-shadow: 0 -0.375rem 0 currentColor, 0 0.375rem 0 currentColor;
+}
+
+/* Title: 1.25rem Roboto medium, like `.left-header h3`. */
+html[data-theme="telegram"] .chat-sidebar .chat-sidebar-heading,
+html[data-theme="telegram"] .chat-mobile-sidebar .chat-sidebar-heading {
+  display: block;
+  flex: 1 1 auto;
+  order: 1;
+  overflow: hidden;
+  margin-left: 0.625rem;
+  color: var(--tg-text);
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Floating "new chat" button (Web A NewChatButton) ---- */
+/* The round blue pencil Web A floats at the bottom-right of the chat list
+   (`right: 1rem; bottom: 1rem`). The settings row below leaves room for it. */
+html[data-theme="telegram"] .chat-sidebar .chat-new-chat.btn,
+html[data-theme="telegram"] .chat-mobile-sidebar .chat-new-chat.btn {
+  position: absolute;
+  right: 1rem;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  z-index: 3;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 3.5rem !important;
+  min-width: 3.5rem;
+  height: 3.5rem;
+  margin: 0;
+  padding: 0;
+
+  color: #ffffff !important;
+  background: var(--tg-primary) !important;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: 0 4px 12px rgba(16, 35, 47, 0.24);
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+html[data-theme="telegram"] .chat-sidebar .chat-new-chat.btn:hover:not(:disabled),
+html[data-theme="telegram"] .chat-mobile-sidebar .chat-new-chat.btn:hover:not(:disabled) {
+  color: #ffffff !important;
+  background: var(--tg-primary-shade) !important;
+  transform: translateY(-1px);
+}
+
+html[data-theme="telegram"] .chat-sidebar .chat-new-chat.btn:active:not(:disabled),
+html[data-theme="telegram"] .chat-mobile-sidebar .chat-new-chat.btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+html[data-theme="telegram"] .chat-new-chat-icon {
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: currentColor;
+}
+
+/* The label stays available to assistive technology but is not painted. */
+html[data-theme="telegram"] .chat-sidebar .chat-new-chat-text,
+html[data-theme="telegram"] .chat-mobile-sidebar .chat-new-chat-text {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---- Chat list rows (Web A .Chat / .ListItem) ---- */
+html[data-theme="telegram"] .chat-sidebar .flex-grow-1,
+html[data-theme="telegram"] .chat-mobile-sidebar .flex-grow-1 {
+  padding: 0.5rem 0.5rem 0 !important;
 }
 
 html[data-theme="telegram"] .chat-sidebar .list-group,
@@ -319,23 +594,38 @@ html[data-theme="telegram"] .chat-mobile-sidebar .list-group {
   gap: 0;
 }
 
-/* Chat rows: quiet by default, a round blue pill for the active chat — the
-   selected dialog look from Telegram Desktop. */
 html[data-theme="telegram"] .chat-sidebar .list-group-item,
 html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item {
-  margin-bottom: 0.15rem !important;
-  padding: 0.55rem 0.65rem;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+
+  min-height: 4rem;
+  margin: 0 0 0.125rem !important;
+  padding: 0.4375rem 0.625rem;
+
   color: var(--tg-text) !important;
   background: transparent !important;
   border: 0 !important;
-  border-radius: 10px !important;
-  font-size: 0.9rem;
-  transition: background-color 0.1s ease;
+  border-radius: var(--tg-radius-list-item) !important;
+  font-size: 1rem;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
 }
 
-/* Round conversation avatar, like the Telegram chat list — except the circle
-   says *what kind of conversation* the row is: each mode gets its own avatar
-   color from Telegram's palette plus the mode's glyph (see ChatAvatar.jsx). */
+html[data-theme="telegram"] .chat-sidebar .list-group-item:hover,
+html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item:hover {
+  color: var(--tg-text) !important;
+  background: var(--tg-chat-hover) !important;
+}
+
+/* Selected chat: the solid blue row from Web A's light theme. */
+html[data-theme="telegram"] .chat-sidebar .list-group-item.bg-secondary,
+html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item.bg-secondary {
+  color: #ffffff !important;
+  background: var(--tg-chat-active) !important;
+}
+
 html[data-theme="telegram"] .chat-avatar {
   display: inline-flex;
   flex: 0 0 auto;
@@ -352,6 +642,7 @@ html[data-theme="telegram"] .chat-avatar svg {
   fill: currentColor;
 }
 
+/* Web A's peer-color palette (util/theme.ts updatePeerColors). */
 html[data-theme="telegram"] .chat-avatar-default {
   background-color: #5caffa;
 }
@@ -368,18 +659,18 @@ html[data-theme="telegram"] .chat-avatar-random {
   background-color: #f68136;
 }
 
+/* Chat-list avatars are Web A's 3.375rem "large" peer avatar. */
 html[data-theme="telegram"] .chat-row-avatar {
-  width: 48px;
-  height: 48px;
-  margin-right: 0.6rem;
+  width: 3.375rem;
+  height: 3.375rem;
+  margin-right: 0;
 }
 
-/* Keeps the title on its own line beside the avatar, with the mode's name as
-   the quiet second line (Telegram's message preview slot). */
 html[data-theme="telegram"] .chat-row-text {
   min-width: 0;
   flex: 1 1 auto;
-  line-height: 1.3;
+  margin-right: 0 !important;
+  line-height: 1.25;
 }
 
 html[data-theme="telegram"] .chat-row-title {
@@ -387,7 +678,7 @@ html[data-theme="telegram"] .chat-row-title {
   color: inherit;
   font-size: 1rem;
   font-weight: 500;
-  line-height: 1.3;
+  line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -395,8 +686,9 @@ html[data-theme="telegram"] .chat-row-title {
 html[data-theme="telegram"] .chat-row-mode-label {
   display: block;
   overflow: hidden;
-  color: var(--tg-muted);
-  font-size: 0.76rem;
+  margin-top: 0.125rem;
+  color: var(--tg-text-secondary);
+  font-size: 0.875rem;
   line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -407,28 +699,34 @@ html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item.bg-secondary .
   color: rgba(255, 255, 255, 0.85);
 }
 
-html[data-theme="telegram"] .chat-sidebar .list-group-item:hover,
-html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item:hover {
-  color: var(--tg-text) !important;
-  background: var(--tg-chatlist-hover) !important;
-}
-
-html[data-theme="telegram"] .chat-sidebar .list-group-item.bg-secondary,
-html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item.bg-secondary {
-  color: #ffffff !important;
-  background: var(--tg-blue) !important;
-  box-shadow: 0 2px 8px rgba(51, 144, 236, 0.32);
-}
-
-html[data-theme="telegram"] .chat-sidebar .list-group-item.bg-secondary .text-truncate,
-html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item.bg-secondary .text-truncate {
-  font-weight: 600;
-}
-
+/* The row's delete action only appears while the row is hovered, the way
+   Web A reveals per-chat actions from the row itself. */
 html[data-theme="telegram"] .chat-sidebar .list-group-item .btn-link,
 html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item .btn-link {
-  color: rgba(0, 0, 0, 0.3) !important;
-  font-size: 1.15rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--tg-list-icon) !important;
+  border-radius: 50%;
+  font-size: 1.0625rem;
+  line-height: 1;
+  opacity: 0;
+  transition: opacity 0.12s ease, background-color 0.12s ease;
+}
+
+html[data-theme="telegram"] .chat-sidebar .list-group-item:hover .btn-link,
+html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item:hover .btn-link,
+html[data-theme="telegram"] .chat-sidebar .list-group-item .btn-link:focus-visible {
+  opacity: 1;
+}
+
+html[data-theme="telegram"] .chat-sidebar .list-group-item .btn-link:hover,
+html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item .btn-link:hover {
+  color: var(--tg-text) !important;
+  background: rgba(0, 0, 0, 0.06);
 }
 
 html[data-theme="telegram"] .chat-sidebar .list-group-item.bg-secondary .btn-link,
@@ -436,144 +734,340 @@ html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item.bg-secondary .
   color: rgba(255, 255, 255, 0.8) !important;
 }
 
-html[data-theme="telegram"] .chat-sidebar .list-group-item .btn-link:hover,
-html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item .btn-link:hover {
-  color: var(--tg-muted) !important;
-}
-
 html[data-theme="telegram"] .chat-sidebar .list-group-item.bg-secondary .btn-link:hover,
 html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item.bg-secondary .btn-link:hover {
   color: #ffffff !important;
+  background: rgba(255, 255, 255, 0.16);
 }
 
-/* Settings sits at the bottom of the chat list as a quiet menu row, like
-   Telegram's sidebar menu entries. */
-html[data-theme="telegram"] .chat-sidebar > .border-top .btn-dark,
-html[data-theme="telegram"] .chat-mobile-sidebar .chat-sidebar > .border-top .btn-dark {
-  justify-content: flex-start;
-  padding: 0.55rem 0.7rem;
-  color: var(--tg-text) !important;
-  background: transparent;
-  border: 0;
-  border-radius: 10px;
-  font-size: 0.9rem;
-  font-weight: 500;
-}
-
-html[data-theme="telegram"] .chat-sidebar > .border-top .btn-dark:hover:not(:disabled),
-html[data-theme="telegram"] .chat-mobile-sidebar .chat-sidebar > .border-top .btn-dark:hover:not(:disabled) {
-  color: var(--tg-text) !important;
-  background: var(--tg-chatlist-hover);
+/* Touch screens cannot hover: keep the delete action visible. */
+@media (hover: none), (pointer: coarse) {
+  html[data-theme="telegram"] .chat-sidebar .list-group-item .btn-link,
+  html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item .btn-link {
+    opacity: 1;
+  }
 }
 
 html[data-theme="telegram"] .chat-sidebar .sidebar-loading,
 html[data-theme="telegram"] .chat-sidebar .text-secondary,
 html[data-theme="telegram"] .chat-mobile-sidebar .sidebar-loading,
 html[data-theme="telegram"] .chat-mobile-sidebar .text-secondary {
-  color: var(--tg-muted) !important;
+  color: var(--tg-text-secondary) !important;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-sidebar-rail {
-  background: var(--tg-chatlist-bg) !important;
-  border-right: 1px solid var(--tg-divider) !important;
+/* ---- Settings row, a Web A sidebar menu entry ---- */
+html[data-theme="telegram"] .chat-sidebar > .border-top,
+html[data-theme="telegram"] .chat-mobile-sidebar .chat-sidebar > .border-top {
+  padding: 0.25rem 4.75rem 0.5rem 0.5rem !important;
+  border-top: 0 !important;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-sidebar-rail .btn-outline-light {
-  color: var(--tg-blue);
+html[data-theme="telegram"] .chat-sidebar > .border-top .btn-dark,
+html[data-theme="telegram"] .chat-mobile-sidebar .chat-sidebar > .border-top .btn-dark {
+  justify-content: flex-start;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.75rem 0.625rem;
+  color: var(--tg-text) !important;
   background: transparent;
   border: 0;
+  border-radius: 0.75rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-sidebar-rail .btn-outline-light:hover:not(:disabled) {
-  color: var(--tg-blue);
-  background: rgba(51, 144, 236, 0.1);
-}
-
-/* The Bootstrap offcanvas remains the mobile navigation. It renders in a
-   portal outside .chat-app-root, so it is styled directly. */
-html[data-theme="telegram"] .offcanvas.chat-mobile-sidebar {
+html[data-theme="telegram"] .chat-sidebar > .border-top .btn-dark:hover:not(:disabled),
+html[data-theme="telegram"] .chat-mobile-sidebar .chat-sidebar > .border-top .btn-dark:hover:not(:disabled) {
   color: var(--tg-text) !important;
-  background: var(--tg-chatlist-bg) !important;
-  border-right: 1px solid var(--tg-divider);
+  background: var(--tg-chat-hover);
+}
+
+/* ---- Mobile drawer (Offcanvas) ---- */
+html[data-theme="telegram"] .offcanvas.chat-mobile-sidebar {
+  width: min(26.5rem, 100vw) !important;
+  max-width: 100vw;
+  color: var(--tg-text) !important;
+  background: var(--tg-background) !important;
+  border: 0 !important;
+  border-radius: 0 var(--tg-radius-island) var(--tg-radius-island) 0;
 }
 
 html[data-theme="telegram"] .offcanvas.chat-mobile-sidebar .offcanvas-header {
-  border-bottom: 1px solid var(--tg-divider);
+  height: 4rem;
+  padding: 0.5rem 0.8125rem;
+  border-bottom: 0;
 }
 
 html[data-theme="telegram"] .offcanvas.chat-mobile-sidebar .offcanvas-title {
   color: var(--tg-text);
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: 1.25rem;
+  font-weight: 500;
 }
 
-/* ==================================================== */
-/* MAIN PANE + WALLPAPER                                */
-/* ==================================================== */
-/* The whole conversation surface carries Telegram's patterned day wallpaper,
-   so the bubbles and the floating composer sit right on it. */
-html[data-theme="telegram"] .chat-app-root .chat-main {
+html[data-theme="telegram"] .offcanvas.chat-mobile-sidebar .btn-close {
+  padding: 0.5rem;
+  border-radius: 50%;
+  filter: none;
+  opacity: 0.5;
+}
+
+html[data-theme="telegram"] .offcanvas.chat-mobile-sidebar .btn-close:hover {
+  background-color: var(--tg-chat-hover);
+  opacity: 0.8;
+}
+
+/* The drawer header already carries the title: no second heading inside. */
+html[data-theme="telegram"] .offcanvas.chat-mobile-sidebar .chat-sidebar-header {
+  height: 0;
+  padding: 0 !important;
+  border: 0 !important;
+}
+
+html[data-theme="telegram"] .offcanvas.chat-mobile-sidebar .chat-sidebar-heading {
+  display: none;
+}
+
+html[data-theme="telegram"] .offcanvas.chat-mobile-sidebar .chat-new-chat.btn {
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 600px) {
+  html[data-theme="telegram"] .offcanvas.chat-mobile-sidebar {
+    border-radius: 0;
+  }
+}
+
+/* ==================================================================== */
+/* FLOATING CONTACT HEADER (Web A MiddleHeader)                         */
+/* ==================================================================== */
+/* A white pill: 2rem radius, 3rem high, up to 45.5rem wide, inset 1rem from
+   the pane edges, floating over the wallpaper with the pane shadow. */
+html[data-theme="telegram"] .chat-app-root .chat-header {
+  position: absolute;
+  z-index: 5;
+  top: var(--tg-middle-panel-padding);
+  left: 50%;
+  transform: translateX(-50%);
+
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.625rem;
+
+  width: calc(100% - var(--tg-middle-panel-padding) * 2);
+  max-width: calc(var(--tg-messages-container-width) - var(--tg-middle-panel-padding) * 2);
+  height: var(--tg-middle-header-height);
+  min-height: var(--tg-middle-header-height);
+  padding: 0 1rem 0 0.375rem;
+
+  background: var(--tg-background);
+  border: 0;
+  border-radius: var(--tg-radius-header);
+  box-shadow: var(--tg-shadow-pane);
+}
+
+/* Web A's ChatInfo avatar is 2.5rem with a 0.625rem gap. */
+html[data-theme="telegram"] .chat-app-root .chat-header-avatar {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+html[data-theme="telegram"] .chat-app-root .chat-header-text {
+  min-width: 0;
+  flex: 1 1 auto;
+  line-height: 1.25;
+}
+
+html[data-theme="telegram"] .chat-app-root .chat-header-title {
+  overflow: hidden;
   color: var(--tg-text);
-  background-color: #cfe0ee !important;
-  background-image: var(--tg-wallpaper),
-    radial-gradient(circle at 16% 10%, #e9f4ff 0%, rgba(233, 244, 255, 0) 46%),
-    radial-gradient(circle at 84% 82%, #ecf9e6 0%, rgba(236, 249, 230, 0) 44%),
-    linear-gradient(155deg, #d3e5f1 0%, #c3d9e8 55%, #cde1ee 100%);
-  background-size: 260px 260px, auto, auto, auto;
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.5rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
+html[data-theme="telegram"] .chat-app-root .chat-header-status {
+  overflow: hidden;
+  color: var(--tg-text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Mobile: the header island is the top bar, and the existing Menu
+   button becomes the round navigation icon inside its left end. ---- */
 html[data-theme="telegram"] .chat-app-root .chat-mobile-bar {
-  gap: 0.5rem;
-  padding: 0.45rem 0.6rem !important;
-  background: var(--tg-chatlist-bg) !important;
-  border-bottom: 1px solid var(--tg-divider) !important;
+  position: absolute;
+  z-index: 6;
+  top: calc(0.5rem + 0.25rem);
+  left: calc(0.5rem + 0.25rem);
+
+  display: flex !important;
+  align-items: center;
+  gap: 0;
+
+  height: 2.5rem;
+  padding: 0 !important;
+
+  background: transparent !important;
+  border: 0 !important;
 }
 
 html[data-theme="telegram"] .chat-app-root .chat-mobile-bar .btn-outline-dark {
-  padding: 0.3rem 0.6rem;
-  color: var(--tg-blue);
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0 !important;
+
+  color: var(--tg-text-secondary);
+  background: transparent;
   border: 0;
-  font-weight: 600;
+  border-radius: 50%;
+  box-shadow: none;
+  font-size: 0;
+}
+
+html[data-theme="telegram"] .chat-app-root .chat-mobile-bar .btn-outline-dark::before {
+  content: "";
+  width: 1.125rem;
+  height: 0.125rem;
+  border-radius: 0.125rem;
+  background: currentColor;
+  box-shadow: 0 -0.375rem 0 currentColor, 0 0.375rem 0 currentColor;
+}
+
+html[data-theme="telegram"] .chat-app-root .chat-mobile-bar .btn-outline-dark:hover:not(:disabled) {
+  color: var(--tg-text);
+  background: var(--tg-chat-hover);
 }
 
 html[data-theme="telegram"] .chat-app-root .chat-mobile-bar .fw-bold {
-  color: var(--tg-text);
-  font-size: 1rem;
-  font-weight: 600;
+  display: none;
 }
 
+@media (max-width: 767.98px) {
+  html[data-theme="telegram"] .chat-app-root .chat-header {
+    top: 0.5rem;
+    width: calc(100% - 1rem);
+    height: 3.5rem;
+    min-height: 3.5rem;
+    padding: 0 1rem 0 3.5rem;
+    border-radius: var(--tg-radius-header);
+  }
+
+  html[data-theme="telegram"] .chat-app-root .chat-header-title {
+    font-size: 1.125rem;
+    font-weight: 500;
+    line-height: 1.375rem;
+  }
+
+  html[data-theme="telegram"] .chat-app-root .chat-header-status {
+    font-size: 0.8125rem;
+    line-height: 1.0625rem;
+  }
+}
+
+@media (min-width: 768px) {
+  html[data-theme="telegram"] .chat-app-root .chat-mobile-bar {
+    display: none !important;
+  }
+}
+
+/* ==================================================================== */
+/* MESSAGE LIST                                                         */
+/* ==================================================================== */
+/* The list scrolls under the header island; Web A fades content out toward
+   the island with a top mask instead of clipping it. */
 html[data-theme="telegram"] .chat-app-root .chat-messages {
-  padding-bottom: 0.6rem !important;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding-top: 4.5rem !important;
+  padding-bottom: 0.5rem !important;
   background: transparent !important;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 3.375rem,
+    rgba(0, 0, 0, 0.45) 3.875rem,
+    #000 4.5rem,
+    #000 calc(100% - 1.5rem),
+    rgba(0, 0, 0, 0.4) 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 3.375rem,
+    rgba(0, 0, 0, 0.45) 3.875rem,
+    #000 4.5rem,
+    #000 calc(100% - 1.5rem),
+    rgba(0, 0, 0, 0.4) 100%
+  );
 }
 
-/* Empty chat: Telegram shows a floating gray service pill, not a headline. */
+@media (max-width: 767.98px) {
+  html[data-theme="telegram"] .chat-app-root .chat-messages {
+    padding-top: 4.75rem !important;
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 3.875rem,
+      rgba(0, 0, 0, 0.45) 4.375rem,
+      #000 5rem,
+      #000 calc(100% - 1.5rem),
+      rgba(0, 0, 0, 0.4) 100%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 3.875rem,
+      rgba(0, 0, 0, 0.45) 4.375rem,
+      #000 5rem,
+      #000 calc(100% - 1.5rem),
+      rgba(0, 0, 0, 0.4) 100%
+    );
+  }
+}
+
+html[data-theme="telegram"] .chat-app-root .conversation-rows {
+  width: 100%;
+  margin-top: auto;
+  padding-top: 0.375rem;
+}
+
+/* Empty chat: Web A shows a translucent dark service pill, not a headline. */
 html[data-theme="telegram"] .chat-app-root .chat-messages > .h-100 > h3 {
-  max-width: 440px;
+  max-width: 26rem;
   margin: 0;
-  padding: 0.5rem 1.1rem;
+  padding: 0.3125rem 0.625rem;
   color: #ffffff !important;
-  background: rgba(106, 161, 90, 0.85);
-  border-radius: 14px;
-  font-size: 0.9rem;
+  background: rgba(0, 0, 0, 0.4);
+  border-radius: var(--tg-radius-default);
+  font-size: 0.9375rem;
   font-weight: 500;
-  line-height: 1.45;
+  line-height: 1.35;
   text-align: center;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
 }
 
 html[data-theme="telegram"] .chat-app-root .chat-messages > .h-100 > h3.text-muted {
   color: #ffffff !important;
 }
 
-html[data-theme="telegram"] .chat-app-root .conversation-rows {
-  padding-top: 0.9rem;
+/* While the saved mode is still resolving the heading is empty: don't paint
+   an empty service pill. */
+html[data-theme="telegram"] .chat-app-root .chat-messages > .h-100 > h3:empty {
+  display: none;
 }
 
-/* ==================================================== */
-/* MESSAGE BUBBLES                                      */
-/* ==================================================== */
-/* Telegram has no full-bleed turn bands: each message is a rounded bubble
-   that hugs its own text, and the wallpaper shows between bubbles. */
+/* ==================================================================== */
+/* MESSAGE BUBBLES                                                      */
+/* ==================================================================== */
+/* No turn bands: every message is a rounded bubble on the wallpaper, as in
+   Web A (0.9375rem radius, 1px/2px soft shadow). */
 html[data-theme="telegram"] .chat-app-root .message-row,
 html[data-theme="telegram"] .chat-app-root .message-row-user,
 html[data-theme="telegram"] .chat-app-root .message-row-assistant {
@@ -581,16 +1075,33 @@ html[data-theme="telegram"] .chat-app-root .message-row-assistant {
 }
 
 html[data-theme="telegram"] .chat-app-root .message-row + .message-row {
-  margin-top: 0.3rem;
+  margin-top: 0.375rem;
+}
+
+/* Consecutive messages from the same side are one visual group in Web A:
+   tighter gap, small adjoining corners and no tail until the last bubble. */
+html[data-theme="telegram"] .chat-app-root .message-row-user + .message-row-user,
+html[data-theme="telegram"] .chat-app-root .message-row-assistant + .message-row-assistant {
+  margin-top: 0.1875rem;
 }
 
 html[data-theme="telegram"] .chat-app-root .message-row-inner {
   display: flex;
-  max-width: 800px;
+  width: 100%;
+  max-width: var(--tg-messages-container-width);
   margin-right: auto;
   margin-left: auto;
-  padding-right: 0.85rem;
-  padding-left: 0.85rem;
+  padding-right: 1rem;
+  padding-left: 1rem;
+}
+
+/* Web A thins the inline padding to 0.5rem on phones; the appendix tail
+   uses exactly that gutter, so the fin just touches the screen edge. */
+@media (max-width: 600px) {
+  html[data-theme="telegram"] .chat-app-root .message-row-inner {
+    padding-right: 0.5rem;
+    padding-left: 0.5rem;
+  }
 }
 
 html[data-theme="telegram"] .chat-app-root .message-row-assistant .message-row-inner {
@@ -604,197 +1115,196 @@ html[data-theme="telegram"] .chat-app-root .message-row-user .message-row-inner 
 html[data-theme="telegram"] .chat-app-root .message-card {
   position: relative;
   flex: 0 1 auto;
-  max-width: min(80%, 620px);
+  max-width: min(88%, 29rem);
   overflow: visible;
   border: 0 !important;
-  box-shadow: 0 1px 2px rgba(16, 35, 47, 0.15) !important;
+  box-shadow: 0 1px 2px var(--tg-default-shadow) !important;
+}
+
+@media (min-width: 1921px) {
+  html[data-theme="telegram"] .chat-app-root .message-card {
+    max-width: min(88%, calc(30vw - 1rem));
+  }
 }
 
 html[data-theme="telegram"] .chat-app-root .message-card-assistant,
 html[data-theme="telegram"] .chat-app-root .message-row-assistant .message-card {
+  color: var(--tg-in-text);
   background: var(--tg-in-bg) !important;
-  border-radius: 15px 15px 15px 3px !important;
+  border-radius: var(--tg-radius-messages) !important;
 }
 
 html[data-theme="telegram"] .chat-app-root .message-card-user,
 html[data-theme="telegram"] .chat-app-root .message-row-user .message-card {
+  color: var(--tg-out-text);
   background: var(--tg-out-bg) !important;
-  border-radius: 15px 15px 3px 15px !important;
+  border-radius: var(--tg-radius-messages) !important;
 }
 
-/* Bubble tails: a small concave fin on the bottom outer corner, drawn with a
-   radial-gradient cut so it blends into the bubble with no seams. */
+/* Grouped corners (0.375rem, the small message radius). */
+html[data-theme="telegram"] .chat-app-root .message-row-assistant:has(+ .message-row-assistant) .message-card {
+  border-bottom-left-radius: var(--tg-radius-messages-small) !important;
+}
+
+html[data-theme="telegram"] .chat-app-root .message-row-assistant + .message-row-assistant .message-card {
+  border-top-left-radius: var(--tg-radius-messages-small) !important;
+}
+
+html[data-theme="telegram"] .chat-app-root .message-row-user:has(+ .message-row-user) .message-card {
+  border-bottom-right-radius: var(--tg-radius-messages-small) !important;
+}
+
+html[data-theme="telegram"] .chat-app-root .message-row-user + .message-row-user .message-card {
+  border-top-right-radius: var(--tg-radius-messages-small) !important;
+}
+
+/* Bubble tail: the 9x18 fin Web A draws at the bottom outer corner. The svg
+   sits at `bottom: -1px` (its 9x20 canvas is clipped to the last 18px), which
+   is what makes the fin's flat bottom line up with the bubble's edge. */
 html[data-theme="telegram"] .chat-app-root .message-card::after {
   content: "";
   position: absolute;
-  bottom: 0;
-  width: 8px;
-  height: 8px;
+  bottom: -1px;
+  width: 0.5625rem;
+  height: 1.125rem;
+  background-color: var(--tg-in-bg);
+  -webkit-mask-image: var(--tg-tail-in);
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  -webkit-mask-size: 100% 100%;
+  mask-image: var(--tg-tail-in);
+  mask-repeat: no-repeat;
+  mask-position: center;
+  mask-size: 100% 100%;
   pointer-events: none;
 }
 
 html[data-theme="telegram"] .chat-app-root .message-row-assistant .message-card::after {
-  left: -7px;
-  background: radial-gradient(circle at 100% 0, transparent 7.5px, var(--tg-in-bg) 8px);
+  left: -0.5rem;
 }
 
 html[data-theme="telegram"] .chat-app-root .message-row-user .message-card::after {
-  right: -7px;
-  background: radial-gradient(circle at 0 0, transparent 7.5px, var(--tg-out-bg) 8px);
+  right: -0.5rem;
+  background-color: var(--tg-out-bg);
+  -webkit-mask-image: var(--tg-tail-out);
+  mask-image: var(--tg-tail-out);
+}
+
+/* Only the last bubble of a group carries the tail. */
+html[data-theme="telegram"] .chat-app-root .message-row-assistant:has(+ .message-row-assistant) .message-card::after,
+html[data-theme="telegram"] .chat-app-root .message-row-user:has(+ .message-row-user) .message-card::after {
+  display: none;
+}
+
+/* The appendix replaces the corner radius on the tail side (Web A sets
+   `border-bottom-*-radius: 0` on `.has-appendix`), so the fin flows out of
+   the bubble instead of hanging off a rounded corner. */
+html[data-theme="telegram"] .chat-app-root .message-row-assistant:not(:has(+ .message-row-assistant)) .message-card {
+  border-bottom-left-radius: 0 !important;
+}
+
+html[data-theme="telegram"] .chat-app-root .message-row-user:not(:has(+ .message-row-user)) .message-card {
+  border-bottom-right-radius: 0 !important;
 }
 
 html[data-theme="telegram"] .chat-app-root .message-card .card-body,
 html[data-theme="telegram"] .chat-app-root .message-card > .card-body {
-  padding: 0.4rem 0.72rem 0.5rem;
-  color: var(--tg-text);
+  padding: 0.3125rem 0.5rem 0.375rem !important;
+  color: inherit;
   background: transparent;
   border-radius: inherit;
   font-size: 1rem;
-  line-height: 1.42;
+  line-height: 1.3125;
+  overflow-wrap: anywhere;
 }
 
-/* Sender name (the sticky header), now a quiet first line inside the bubble.
-   The action buttons that other themes keep up here are gone in Telegram:
-   they live in the right-click / tap menu instead. */
+/* Sender name: Web A's 15px medium name in the theme's chat-username color,
+   tucked inside the bubble. Own messages carry no name. */
 html[data-theme="telegram"] .chat-app-root .message-card .message-header {
   position: static;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0 0.4rem;
-  padding: 0.18rem 0.6rem 0;
+  gap: 0 0.375rem;
+  padding: 0.1875rem 0.5rem 0;
   background: transparent !important;
   border: 0 !important;
   border-radius: 0 !important;
   box-shadow: none !important;
 }
 
+html[data-theme="telegram"] .chat-app-root .message-row-user .message-header {
+  display: none !important;
+}
+
 html[data-theme="telegram"] .chat-app-root .message-header strong {
   flex-shrink: 1;
   overflow: hidden;
   padding: 0;
-  color: var(--tg-sender) !important;
+  color: var(--tg-username) !important;
   background: transparent;
-  font-size: 0.76rem;
-  font-weight: 600;
-  line-height: 1.3;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.25;
   letter-spacing: 0;
   text-overflow: ellipsis;
   text-transform: none;
   white-space: nowrap;
 }
 
-/* Like Telegram, a message carries no action row at all: Copy / Edit / Branch
-   / Retry / Delete live in the context menu (right-click on a computer, a
-   single tap on a phone). The menu itself is styled further below. */
+/* Message actions live in the context menu, as in Web A. */
 html[data-theme="telegram"] .chat-app-root .message-actions {
   display: none !important;
 }
 
 @media (hover: none), (pointer: coarse) {
-  html[data-theme="telegram"] .chat-app-root .message-card {
-    max-width: 88%;
-  }
-
-  /* Touch screens cannot hover, so the code-block Copy button is always
-     visible there instead of fading in with the pointer. */
   html[data-theme="telegram"] .chat-app-root .copy-code-btn {
     opacity: 1 !important;
   }
 }
 
-/* ==================================================== */
-/* CHAT HEADER + BUBBLE TIME                            */
-/* ==================================================== */
-/* The contact bar from Telegram: avatar, name, and the last-seen line, on
-   the white strip above the wallpaper. Other themes hide this block. */
-html[data-theme="telegram"] .chat-app-root .chat-header {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 0.7rem;
-  min-height: 48px;
-  padding: 0.35rem 1.1rem;
-  background: var(--tg-chatlist-bg);
-  border-bottom: 1px solid var(--tg-divider);
-}
-
-/* The contact bar belongs to the desktop layout; phones keep the existing
-   mobile bar with the menu button. */
-@media (max-width: 767.98px) {
-  html[data-theme="telegram"] .chat-app-root .chat-header {
-    display: none;
-  }
-}
-
-/* The contact bar avatar is the same mode avatar the chat list row shows, one
-   step smaller; its color comes from the .chat-avatar-<mode> rules above. */
-html[data-theme="telegram"] .chat-app-root .chat-header-avatar {
-  width: 44px;
-  height: 44px;
-}
-
-html[data-theme="telegram"] .chat-app-root .chat-header-text {
-  min-width: 0;
-  line-height: 1.25;
-}
-
-html[data-theme="telegram"] .chat-app-root .chat-header-title {
-  overflow: hidden;
-  color: var(--tg-text);
-  font-size: 1rem;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-html[data-theme="telegram"] .chat-app-root .chat-header-status {
-  overflow: hidden;
-  color: var(--tg-muted);
-  font-size: 0.82rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* The per-bubble time sits in the bottom corner on its own line, like
-   Telegram's message meta: green on outgoing bubbles, gray on incoming ones,
-   with the green double check to the left of the time. */
+/* ==================================================================== */
+/* BUBBLE METADATA (time + own status)                                  */
+/* ==================================================================== */
 html[data-theme="telegram"] .chat-app-root .message-time {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.22rem;
-  margin-top: 0.1rem;
-  color: var(--tg-in-time);
+  gap: 0.1875rem;
+
+  margin-top: 0.125rem;
+  color: var(--tg-in-meta);
   font-size: 0.75rem;
-  line-height: 1.1;
+  line-height: 1;
   text-align: right;
 }
 
 html[data-theme="telegram"] .chat-app-root .message-row-user .message-time {
-  color: var(--tg-out-time);
+  color: var(--tg-out-meta);
 }
 
+/* The green double check Web A shows on sent messages. */
 html[data-theme="telegram"] .chat-app-root .message-row-user .message-time::before {
   content: "\2713\2713";
-  color: var(--tg-out-time);
+  flex: 0 0 auto;
+  color: var(--tg-out-accent);
   font-weight: 700;
   letter-spacing: -0.12em;
 }
 
-/* Flex so the double check and the time share one baseline. */
-html[data-theme="telegram"] .chat-app-root .message-time::before {
-  flex: 0 0 auto;
+/* ==================================================================== */
+/* MARKDOWN                                                             */
+/* ==================================================================== */
+html[data-theme="telegram"] .chat-app-root .markdown-body {
+  width: auto;
+  color: var(--tg-in-text);
+  font-size: 1rem !important;
+  line-height: 1.3125;
 }
 
-/* ==================================================== */
-/* MARKDOWN                                             */
-/* ==================================================== */
-html[data-theme="telegram"] .chat-app-root .markdown-body {
-  color: var(--tg-text);
-  font-size: 1rem;
-  line-height: 1.42;
+html[data-theme="telegram"] .chat-app-root .message-row-user .markdown-body {
+  color: var(--tg-out-text);
 }
 
 html[data-theme="telegram"] .chat-app-root .markdown-body > *:first-child {
@@ -806,7 +1316,7 @@ html[data-theme="telegram"] .chat-app-root .markdown-body > *:last-child {
 }
 
 html[data-theme="telegram"] .chat-app-root .markdown-body p {
-  margin-bottom: 0.42rem;
+  margin-bottom: 0.3125rem;
 }
 
 html[data-theme="telegram"] .chat-app-root .markdown-body h1,
@@ -815,76 +1325,95 @@ html[data-theme="telegram"] .chat-app-root .markdown-body h3,
 html[data-theme="telegram"] .chat-app-root .markdown-body h4,
 html[data-theme="telegram"] .chat-app-root .markdown-body h5,
 html[data-theme="telegram"] .chat-app-root .markdown-body h6 {
-  margin: 0.8rem 0 0.35rem;
-  color: var(--tg-text);
+  margin: 0.75rem 0 0.3125rem;
+  color: inherit;
   font-weight: 600;
   line-height: 1.3;
 }
 
 html[data-theme="telegram"] .chat-app-root .markdown-body h1 {
-  font-size: 1.3rem;
+  font-size: 1.25rem;
 }
 
 html[data-theme="telegram"] .chat-app-root .markdown-body h2 {
-  font-size: 1.16rem;
+  font-size: 1.125rem;
 }
 
-html[data-theme="telegram"] .chat-app-root .markdown-body h3 {
-  font-size: 1.06rem;
+html[data-theme="telegram"] .chat-app-root .markdown-body h3,
+html[data-theme="telegram"] .chat-app-root .markdown-body h4,
+html[data-theme="telegram"] .chat-app-root .markdown-body h5,
+html[data-theme="telegram"] .chat-app-root .markdown-body h6 {
+  font-size: 1rem;
 }
 
+html[data-theme="telegram"] .chat-app-root .markdown-body ul,
+html[data-theme="telegram"] .chat-app-root .markdown-body ol {
+  margin-bottom: 0.3125rem;
+  padding-left: 1.25rem;
+}
+
+html[data-theme="telegram"] .chat-app-root .markdown-body li {
+  margin-bottom: 0.125rem;
+}
+
+/* Links: blue, never underlined at rest; underline on hover. Outgoing
+   bubbles use the green outbox accent. */
 html[data-theme="telegram"] .chat-app-root .markdown-body a {
   color: var(--tg-link);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  text-decoration: none;
+}
+
+html[data-theme="telegram"] .chat-app-root .message-row-user .markdown-body a {
+  color: var(--tg-out-link);
 }
 
 html[data-theme="telegram"] .chat-app-root .markdown-body a:hover {
-  color: var(--tg-blue-hover);
+  text-decoration: underline;
 }
 
 html[data-theme="telegram"] .chat-app-root .markdown-body blockquote {
-  margin: 0.3rem 0 0.5rem;
-  padding: 0.25rem 0.65rem;
-  background: rgba(0, 0, 0, 0.03);
-  border-left: 3px solid var(--tg-blue);
-  border-radius: 4px;
+  margin: 0.25rem 0 0.375rem;
+  padding: 0.125rem 0.5rem;
+  background: var(--tg-primary-tint);
+  border-left: 2px solid var(--tg-primary);
+  border-radius: 0.25rem;
 }
 
 html[data-theme="telegram"] .chat-app-root .message-row-user .markdown-body blockquote {
-  border-left-color: var(--tg-code-own);
+  background: rgba(63, 140, 0, 0.08);
+  border-left-color: var(--tg-out-accent);
 }
 
 html[data-theme="telegram"] .chat-app-root .markdown-body hr {
-  margin: 0.8rem 0;
+  margin: 0.75rem 0;
   border: 0;
   border-top: 1px solid rgba(0, 0, 0, 0.1);
 }
 
 html[data-theme="telegram"] .chat-app-root .markdown-body code {
-  padding: 0.05em 0.3em;
+  padding: 0.0625rem 0.25rem;
   color: var(--tg-code);
   background: var(--tg-code-bg);
   border: 0;
-  border-radius: 4px;
-  font-family: var(--tg-mono);
-  font-size: 0.9em;
+  border-radius: 0.25rem;
+  font-family: var(--tg-font-mono);
+  font-size: 0.875em;
 }
 
 html[data-theme="telegram"] .chat-app-root .message-row-user .markdown-body code {
   color: var(--tg-code-own);
 }
 
-/* Code blocks use Telegram's monospace message block: a soft gray rounded
-   panel instead of a black terminal. */
+/* Code blocks: Web A's monospace message block (soft gray rounded panel). */
 html[data-theme="telegram"] .chat-app-root .markdown-body pre {
-  margin: 0;
-  padding: 1.9rem 0.7rem 0.6rem;
-  color: var(--tg-text);
+  margin: 0.25rem 0;
+  padding: 0.5rem 0.625rem;
+  color: inherit;
   background: var(--tg-code-bg);
   border: 0;
-  border-radius: 10px;
-  font-size: 0.86rem;
+  border-radius: 0.5rem;
+  font-family: var(--tg-font-mono);
+  font-size: 0.875rem;
   line-height: 1.5;
 }
 
@@ -896,261 +1425,355 @@ html[data-theme="telegram"] .chat-app-root .markdown-body pre code {
   font-size: inherit;
 }
 
-/* The copy button rides on the code panel and only appears with the panel. */
+/* The copy button rides on the code panel and fades in with the pointer. */
 html[data-theme="telegram"] .chat-app-root .copy-code-btn {
-  top: 5px !important;
-  right: 5px !important;
+  top: 0.25rem !important;
+  right: 0.25rem !important;
   z-index: 2;
-  padding: 0.15rem 0.45rem !important;
-  color: var(--tg-blue) !important;
+  padding: 0.125rem 0.4375rem !important;
+  color: var(--tg-primary) !important;
   background: rgba(255, 255, 255, 0.9) !important;
   border: 0 !important;
-  border-radius: 6px !important;
+  border-radius: 0.375rem !important;
   box-shadow: none;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 500;
   opacity: 0 !important;
   transition: opacity 0.12s ease;
 }
 
-html[data-theme="telegram"] .chat-app-root .position-relative:hover .copy-code-btn,
+html[data-theme="telegram"] .chat-app-root .position-relative:hover > .copy-code-btn,
 html[data-theme="telegram"] .chat-app-root .copy-code-btn:focus-visible {
   opacity: 1 !important;
 }
 
 html[data-theme="telegram"] .chat-app-root .copy-code-btn:hover {
-  color: var(--tg-blue) !important;
+  color: var(--tg-primary) !important;
   background: #ffffff !important;
 }
 
 html[data-theme="telegram"] .chat-app-root .markdown-body img {
-  border-radius: 8px;
+  border-radius: 0.5rem;
 }
 
 html[data-theme="telegram"] .chat-app-root .markdown-body table {
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.375rem;
   overflow: hidden;
   border-collapse: collapse;
-  border-radius: 8px;
+  border-radius: 0.5rem;
+  font-size: 0.9375rem;
 }
 
 html[data-theme="telegram"] .chat-app-root .markdown-body th,
 html[data-theme="telegram"] .chat-app-root .markdown-body td {
-  padding: 0.3rem 0.6rem;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  padding: 0.25rem 0.5rem;
+  border: 1px solid rgba(0, 0, 0, 0.1);
 }
 
 html[data-theme="telegram"] .chat-app-root .markdown-body th {
-  color: var(--tg-muted);
-  background: rgba(0, 0, 0, 0.04);
-  font-size: 0.82rem;
+  color: inherit;
+  background: rgba(0, 0, 0, 0.05);
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
-/* ==================================================== */
-/* COMPOSER                                             */
-/* ==================================================== */
-/* Telegram's input is a floating white pill with a round blue send button,
-   sitting directly on the wallpaper. */
+/* Edit-in-place controls inside a bubble. */
+html[data-theme="telegram"] .chat-app-root .message-card .form-control {
+  color: var(--tg-text);
+  background: var(--tg-background);
+  border: 1px solid var(--tg-borders);
+  border-radius: 0.5rem;
+  box-shadow: none;
+  font-size: 1rem;
+}
+
+/* ==================================================================== */
+/* COMPOSER                                                             */
+/* ==================================================================== */
+/* Web A's composer: a white pill (0.9375rem radius, squared bottom-right
+   corner) with the footer shadow, and a separate 3rem round blue send
+   button beside it — where the wallpaper, not a bar, is underneath. */
 html[data-theme="telegram"] .chat-app-root .chat-composer-shell {
-  padding: 0.55rem 0.75rem 0.8rem !important;
+  flex: 0 0 auto;
+  padding: 0 0 1rem !important;
   background: transparent !important;
   border-top: 0 !important;
 }
 
 html[data-theme="telegram"] .chat-app-root .chat-composer-shell > .container {
   width: 100%;
-  max-width: 800px !important;
+  max-width: var(--tg-messages-container-width) !important;
+  padding: 0 1rem !important;
 }
 
 html[data-theme="telegram"] .chat-app-root .chat-composer-shell .input-group {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-end;
   gap: 0.5rem;
   padding: 0;
   background: transparent;
-  border-radius: 12px;
+  border-radius: 0;
   box-shadow: none;
 }
 
 html[data-theme="telegram"] .chat-app-root .chat-composer-shell .input-group > .form-control {
-  min-height: 46px;
-  padding: 0.62rem 1rem;
+  min-height: var(--tg-composer-height);
+  padding: 0.75rem 1rem;
+
   color: var(--tg-text);
-  background: #ffffff;
-  border: 0;
-  border-radius: 12px !important;
-  box-shadow: 0 1px 4px rgba(16, 35, 47, 0.12) !important;
+  background: var(--tg-background);
+  border: 0 !important;
+  border-radius: var(--tg-radius-messages) var(--tg-radius-messages) 0 var(--tg-radius-messages) !important;
+  box-shadow: var(--tg-shadow-footer) !important;
+
   font-size: 1rem !important;
+  line-height: 1.25rem;
 }
 
 html[data-theme="telegram"] .chat-app-root .chat-composer-shell .input-group > .form-control::placeholder {
-  color: var(--tg-faint);
+  color: var(--tg-text-placeholder);
 }
 
 html[data-theme="telegram"] .chat-app-root .chat-composer-shell .input-group > .form-control:focus {
-  background: #ffffff;
-  border: 0;
-  box-shadow: 0 1px 4px rgba(16, 35, 47, 0.12),
-    0 0 0 2px rgba(51, 144, 236, 0.55) !important;
+  background: var(--tg-background);
+  border: 0 !important;
+  box-shadow: var(--tg-shadow-footer) !important;
+  outline: none;
 }
 
-/* Round blue send button with a white paper-plane glyph. The "Send" label
-   stays in the DOM for screen readers. */
+/* Round accent send button with the paper-plane glyph. The "Send" label stays
+   in the DOM for assistive technology. */
 html[data-theme="telegram"] .chat-app-root .chat-composer-shell .input-group > .btn {
   flex: 0 0 auto;
-  width: 46px;
-  min-width: 46px;
-  height: 46px;
-  padding: 0;
+  width: var(--tg-composer-height);
+  min-width: var(--tg-composer-height);
+  height: var(--tg-composer-height);
+  margin: 0;
+  padding: 0 !important;
+
   color: transparent !important;
-  background-color: var(--tg-blue);
+  background-color: var(--tg-primary);
   background-image: var(--tg-send);
   background-repeat: no-repeat;
   background-position: center;
-  background-size: 21px 21px;
+  background-size: 1.5rem 1.5rem;
   border: 0;
   border-radius: 50% !important;
-  box-shadow: 0 1px 4px rgba(16, 35, 47, 0.2);
+  box-shadow: var(--tg-shadow-footer);
   font-size: 0 !important;
+  text-transform: none;
 }
 
 html[data-theme="telegram"] .chat-app-root .chat-composer-shell .input-group > .btn:hover:not(:disabled) {
   color: transparent !important;
-  background-color: var(--tg-blue-hover);
+  background-color: var(--tg-primary-shade);
   background-image: var(--tg-send);
 }
 
 html[data-theme="telegram"] .chat-app-root .chat-composer-shell .input-group > .btn:disabled {
   color: transparent !important;
-  background-color: var(--tg-faint);
+  background-color: #c4c9cc;
   background-image: var(--tg-send);
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-composer-shell .alert-info {
+/* Service notices (conversation limit / read-only) become the dark
+   translucent pills Telegram floats above the composer. */
+html[data-theme="telegram"] .chat-app-root .chat-composer-shell .alert {
   margin-bottom: 0.5rem;
-  padding: 0.5rem 0.75rem;
-  color: var(--tg-text);
-  background: #ffffff;
+  padding: 0.4375rem 0.75rem;
+  color: #ffffff;
+  background: rgba(0, 0, 0, 0.4);
   border: 0;
-  border-radius: 10px;
-  box-shadow: 0 1px 4px rgba(16, 35, 47, 0.12);
-  font-size: 0.82rem;
+  border-radius: var(--tg-radius-default);
+  font-size: 0.875rem;
+  line-height: 1.35;
+  text-align: center;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
 }
 
-/* ==================================================== */
-/* SETTINGS / AUTH MODALS                               */
-/* ==================================================== */
+@media (max-width: 767.98px) {
+  html[data-theme="telegram"] .chat-app-root .chat-composer-shell {
+    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom)) !important;
+  }
+
+  html[data-theme="telegram"] .chat-app-root .chat-composer-shell > .container {
+    padding: 0 0.5rem !important;
+  }
+}
+
+/* ==================================================================== */
+/* DIALOGS + FORMS                                                      */
+/* ==================================================================== */
+html[data-theme="telegram"] .modal-backdrop.show {
+  opacity: 1;
+  background-color: rgba(0, 0, 0, 0.25);
+}
+
 html[data-theme="telegram"] .modal-content {
   color: var(--tg-text);
-  background: #ffffff;
+  background: var(--tg-background);
   border: 0;
-  border-radius: 12px;
-  box-shadow: 0 8px 40px rgba(16, 35, 47, 0.24);
+  border-radius: var(--tg-radius-modal);
+  box-shadow: var(--tg-shadow-menu);
+  overflow: hidden;
 }
 
 html[data-theme="telegram"] .modal-header {
-  padding: 0.9rem 1.1rem 0.5rem;
+  padding: 1.25rem 1.5rem 0.5rem;
   background: transparent;
   border-bottom: 0;
-  border-radius: 12px 12px 0 0;
 }
 
 html[data-theme="telegram"] .modal-title {
-  font-size: 1.06rem;
-  font-weight: 600;
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.5;
 }
 
 html[data-theme="telegram"] .modal-body {
-  padding: 0.4rem 1.1rem 1rem;
+  padding: 0.5rem 1.5rem 1rem;
   color: var(--tg-text);
-  font-size: 0.92rem;
+  font-size: 1rem;
   line-height: 1.5;
 }
 
 html[data-theme="telegram"] .modal-footer {
   gap: 0.5rem;
-  padding: 0.6rem 1.1rem 1rem;
+  padding: 0.5rem 1.5rem 1.5rem;
   background: transparent;
   border-top: 0;
 }
 
 html[data-theme="telegram"] .modal .form-label {
-  margin-bottom: 0.35rem;
-  color: var(--tg-muted);
-  font-size: 0.78rem;
+  margin-bottom: 0.375rem;
+  color: var(--tg-text-secondary);
+  font-size: 0.875rem;
   font-weight: 500;
 }
 
 html[data-theme="telegram"] .modal .form-control,
 html[data-theme="telegram"] .modal .form-select {
-  padding: 0.55rem 0.7rem;
+  min-height: 3rem;
+  padding: 0.6875rem 0.875rem;
   color: var(--tg-text);
-  background-color: #f2f2f2;
-  border: 2px solid transparent;
-  border-radius: 10px;
+  background-color: var(--tg-background);
+  border: 1px solid var(--tg-borders-input);
+  border-radius: var(--tg-radius-default-small);
   box-shadow: none;
-  font-size: 0.92rem;
-  transition: border-color 0.12s ease, background-color 0.12s ease;
+  font-size: 1rem;
+  line-height: 1.25rem;
+  transition: border-color 0.15s ease;
 }
 
 html[data-theme="telegram"] .modal .form-control:focus,
 html[data-theme="telegram"] .modal .form-select:focus {
-  background-color: #ffffff;
-  border-color: var(--tg-blue);
+  background-color: var(--tg-background);
+  border-color: var(--tg-primary);
   box-shadow: none;
 }
 
 html[data-theme="telegram"] .modal .form-control::placeholder {
-  color: var(--tg-faint);
+  color: var(--tg-text-placeholder);
 }
 
+html[data-theme="telegram"] .modal .form-text,
 html[data-theme="telegram"] .modal .text-muted {
-  color: var(--tg-muted) !important;
+  color: var(--tg-text-secondary) !important;
 }
 
 html[data-theme="telegram"] .modal .text-danger {
-  color: var(--tg-danger) !important;
+  color: var(--tg-error) !important;
 }
 
 html[data-theme="telegram"] .modal .btn-close {
-  padding: 0.4rem;
+  padding: 0.5rem;
   border-radius: 50%;
-  opacity: 0.55;
+  opacity: 0.5;
 }
 
 html[data-theme="telegram"] .modal .btn-close:hover {
-  background-color: rgba(0, 0, 0, 0.05);
-  opacity: 0.75;
+  background-color: var(--tg-background-secondary);
+  opacity: 0.8;
 }
 
-/* ==================================================== */
-/* MESSAGE CONTEXT MENU + TOAST                         */
-/* ==================================================== */
-/* Telegram puts the message actions in a popup instead of on the bubble:
-   right-click a message on a computer, or tap it once on a phone or tablet.
-   The panel is portaled onto <body> (outside .chat-app-root), so it is styled
-   directly rather than through the chat root. */
+/* The Mode dropdown behaves like a Web A form field. */
+html[data-theme="telegram"] .modal .dropdown-toggle.btn {
+  justify-content: space-between;
+  width: 100%;
+  height: 3rem;
+  padding: 0 0.875rem;
+  color: var(--tg-text);
+  background: var(--tg-background);
+  border: 1px solid var(--tg-borders-input);
+  border-radius: var(--tg-radius-default-small);
+  font-size: 1rem;
+  font-weight: 400;
+  text-transform: none;
+}
+
+html[data-theme="telegram"] .modal .dropdown-toggle.btn:hover:not(:disabled) {
+  color: var(--tg-text);
+  background: var(--tg-background);
+}
+
+html[data-theme="telegram"] .modal .dropdown-menu {
+  padding: 0.5rem 0;
+  background: var(--tg-background);
+  border: 0;
+  border-radius: var(--tg-radius-menu);
+  box-shadow: var(--tg-shadow-menu);
+}
+
+html[data-theme="telegram"] .modal .dropdown-item {
+  padding: 0.75rem 1rem;
+  color: var(--tg-text);
+  font-size: 1rem;
+  white-space: normal;
+}
+
+html[data-theme="telegram"] .modal .dropdown-item:hover,
+html[data-theme="telegram"] .modal .dropdown-item:focus {
+  color: var(--tg-text);
+  background: var(--tg-chat-hover);
+}
+
+html[data-theme="telegram"] .modal .dropdown-item.active,
+html[data-theme="telegram"] .modal .dropdown-item:active {
+  color: #ffffff;
+  background: var(--tg-primary);
+}
+
+/* ==================================================================== */
+/* MESSAGE CONTEXT MENU + TOAST                                         */
+/* ==================================================================== */
+/* Web A's menu bubble: solid card, 1rem radius, 13.5rem minimum width,
+   0.75rem/1rem rows, 1.5rem icons and the default shadow. Portaled onto
+   <body>, so it is styled directly. */
 html[data-theme="telegram"] .tg-menu {
   position: fixed;
   z-index: 1060;
+
   display: flex;
   flex-direction: column;
-  min-width: 186px;
-  max-width: min(280px, calc(100vw - 16px));
-  padding: 0.3rem;
-  background: rgba(255, 255, 255, 0.73);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  border-radius: 12px;
-  box-shadow: 0 4px 24px rgba(16, 35, 47, 0.26), 0 0 0 1px rgba(16, 35, 47, 0.06);
+
+  min-width: 13.5rem;
+  max-width: min(20rem, calc(100vw - 16px));
+  padding: 0.5rem 0;
+
+  background: var(--tg-background);
+  border-radius: var(--tg-radius-menu);
+  box-shadow: var(--tg-shadow-menu);
   font-family: var(--tg-font);
-  font-size: 0.9rem;
-  animation: tg-menu-pop 0.09s ease-out;
+  font-size: 1rem;
+  animation: tg-menu-pop 0.15s cubic-bezier(0.2, 0, 0.2, 1);
 }
 
 @keyframes tg-menu-pop {
   from {
     opacity: 0;
-    transform: scale(0.94);
+    transform: scale(0.85);
   }
   to {
     opacity: 1;
@@ -1161,16 +1784,16 @@ html[data-theme="telegram"] .tg-menu {
 html[data-theme="telegram"] .tg-menu-item {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 1.75rem;
   width: 100%;
-  padding: 0.5rem 0.7rem;
+  padding: 0.75rem 1rem;
   color: var(--tg-text);
   background: transparent;
   border: 0;
-  border-radius: 8px;
+  border-radius: 0;
   font: inherit;
-  font-weight: 500;
-  line-height: 1.25;
+  font-weight: 400;
+  line-height: 1.5rem;
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
@@ -1178,29 +1801,32 @@ html[data-theme="telegram"] .tg-menu-item {
 }
 
 html[data-theme="telegram"] .tg-menu-item:hover {
-  background: var(--tg-chatlist-hover);
+  background: var(--tg-chat-hover);
+}
+
+html[data-theme="telegram"] .tg-menu-item:active {
+  background: var(--tg-item-active);
+  transition: none;
 }
 
 html[data-theme="telegram"] .tg-menu-item:focus-visible {
-  background: var(--tg-chatlist-hover);
-  outline: 2px solid var(--tg-blue);
+  outline: 2px solid var(--tg-primary);
   outline-offset: -2px;
 }
 
 html[data-theme="telegram"] .tg-menu-item-danger {
-  color: var(--tg-danger);
+  color: var(--tg-error);
 }
 
-html[data-theme="telegram"] .tg-menu-item-danger:hover,
-html[data-theme="telegram"] .tg-menu-item-danger:focus-visible {
-  background: rgba(255, 59, 48, 0.1);
+html[data-theme="telegram"] .tg-menu-item-danger:hover {
+  background: rgba(255, 59, 48, 0.08);
 }
 
 html[data-theme="telegram"] .tg-menu-icon {
   flex: 0 0 auto;
-  width: 17px;
-  height: 17px;
-  color: var(--tg-muted);
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--tg-icon-secondary);
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -1209,75 +1835,74 @@ html[data-theme="telegram"] .tg-menu-icon {
 }
 
 html[data-theme="telegram"] .tg-menu-item-danger .tg-menu-icon {
-  color: var(--tg-danger);
+  color: var(--tg-error);
 }
 
 html[data-theme="telegram"] .tg-menu-sep {
   height: 1px;
-  margin: 0.25rem 0.45rem;
-  background: var(--tg-divider);
+  margin: 0.5rem 0;
+  background: var(--tg-menu-separator);
 }
 
-/* Branch switcher for messages that have siblings: the arrows the other
-   themes pin into the message header. */
+/* Branch switcher for messages that have siblings. */
 html[data-theme="telegram"] .tg-menu-branch {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.35rem;
-  margin: 0 0.15rem 0.3rem;
-  padding: 0.1rem 0.15rem 0.45rem;
-  border-bottom: 1px solid var(--tg-divider);
+  gap: 0.375rem;
+  margin: 0 0.5rem 0.25rem;
+  padding: 0.125rem 0.25rem 0.5rem;
+  border-bottom: 1px solid var(--tg-menu-separator);
 }
 
 html[data-theme="telegram"] .tg-menu-step {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 2rem;
+  height: 2rem;
   padding: 0;
-  color: var(--tg-blue);
+  color: var(--tg-primary);
   background: transparent;
   border: 0;
   border-radius: 50%;
-  font-size: 0.95rem;
+  font-size: 1rem;
   line-height: 1;
   cursor: pointer;
   transition: background-color 0.12s ease;
 }
 
 html[data-theme="telegram"] .tg-menu-step:hover:not(:disabled) {
-  background: rgba(51, 144, 236, 0.1);
+  background: var(--tg-primary-tint);
 }
 
 html[data-theme="telegram"] .tg-menu-step:disabled {
-  color: var(--tg-faint);
+  color: var(--tg-text-placeholder);
   cursor: default;
 }
 
 html[data-theme="telegram"] .tg-menu-branch-count {
-  color: var(--tg-muted);
-  font-size: 0.8rem;
-  font-weight: 600;
+  color: var(--tg-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 500;
 }
 
-/* "Copied" confirmation, the small dark pill Telegram floats over the chat. */
+/* "Copied" toast: Web A's gray pill above the composer. */
 html[data-theme="telegram"] .tg-toast {
   position: fixed;
-  bottom: 92px;
+  bottom: 5.5rem;
   left: 50%;
   z-index: 1060;
-  padding: 0.45rem 1rem;
+  padding: 0.5rem 1rem;
   color: rgba(255, 255, 255, 0.96);
   background: rgba(32, 32, 32, 0.8);
-  border-radius: 999px;
+  border-radius: var(--tg-radius-toast, 1rem);
   font-family: var(--tg-font);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   line-height: 1.3;
   transform: translateX(-50%);
   box-shadow: 0 2px 12px rgba(16, 35, 47, 0.24);
-  animation: tg-toast-in 0.14s ease-out;
+  animation: tg-toast-in 0.15s ease-out;
   pointer-events: none;
 }
 
@@ -1292,34 +1917,38 @@ html[data-theme="telegram"] .tg-toast {
   }
 }
 
-/* ==================================================== */
-/* SCROLLBARS                                           */
-/* ==================================================== */
+/* ==================================================================== */
+/* SCROLLBARS                                                           */
+/* ==================================================================== */
 html[data-theme="telegram"] .chat-app-root .chat-messages,
 html[data-theme="telegram"] .chat-sidebar .flex-grow-1,
+html[data-theme="telegram"] .chat-mobile-sidebar .flex-grow-1,
 html[data-theme="telegram"] .modal-body,
-html[data-theme="telegram"] .chat-app-root .markdown-body pre {
+html[data-theme="telegram"] .markdown-body pre {
   scrollbar-width: thin;
-  scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
+  scrollbar-color: rgba(90, 90, 90, 0.3) transparent;
 }
 
 html[data-theme="telegram"] .chat-app-root .chat-messages::-webkit-scrollbar,
 html[data-theme="telegram"] .chat-sidebar .flex-grow-1::-webkit-scrollbar,
+html[data-theme="telegram"] .chat-mobile-sidebar .flex-grow-1::-webkit-scrollbar,
 html[data-theme="telegram"] .modal-body::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
 }
 
 html[data-theme="telegram"] .chat-app-root .chat-messages::-webkit-scrollbar-track,
 html[data-theme="telegram"] .chat-sidebar .flex-grow-1::-webkit-scrollbar-track,
+html[data-theme="telegram"] .chat-mobile-sidebar .flex-grow-1::-webkit-scrollbar-track,
 html[data-theme="telegram"] .modal-body::-webkit-scrollbar-track {
   background: transparent;
 }
 
 html[data-theme="telegram"] .chat-app-root .chat-messages::-webkit-scrollbar-thumb,
 html[data-theme="telegram"] .chat-sidebar .flex-grow-1::-webkit-scrollbar-thumb,
+html[data-theme="telegram"] .chat-mobile-sidebar .flex-grow-1::-webkit-scrollbar-thumb,
 html[data-theme="telegram"] .modal-body::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.18);
+  background: rgba(90, 90, 90, 0.3);
   border: 2px solid transparent;
   border-radius: 999px;
   background-clip: padding-box;
@@ -1327,7 +1956,7 @@ html[data-theme="telegram"] .modal-body::-webkit-scrollbar-thumb {
 
 html[data-theme="telegram"] .chat-app-root .chat-messages::-webkit-scrollbar-thumb:hover,
 html[data-theme="telegram"] .chat-sidebar .flex-grow-1::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 0, 0, 0.3);
+  background: rgba(90, 90, 90, 0.45);
   background-clip: padding-box;
 }
 
@@ -1337,6 +1966,7 @@ html[data-theme="telegram"] .chat-sidebar .flex-grow-1::-webkit-scrollbar-thumb:
   html[data-theme="telegram"] .offcanvas .btn,
   html[data-theme="telegram"] .chat-sidebar .list-group-item,
   html[data-theme="telegram"] .chat-app-root .copy-code-btn,
+  html[data-theme="telegram"] .chat-new-chat.btn,
   html[data-theme="telegram"] .modal .form-control,
   html[data-theme="telegram"] .modal .form-select,
   html[data-theme="telegram"] .tg-menu-item,

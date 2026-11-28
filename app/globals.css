@@ -257,6 +257,8 @@ p:has(.katex-display) {
 .chat-header,
 .message-time,
 .chat-avatar,
-.chat-row-mode-label {
+.chat-row-mode-label,
+.chat-sidebar-heading,
+.chat-new-chat-icon {
   display: none;
 }
