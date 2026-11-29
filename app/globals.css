@@ -262,3 +262,9 @@ p:has(.katex-display) {
 .chat-new-chat-icon {
   display: none;
 }
+
+/* The paper-plane SVG is enabled only by the Telegram composer styles; other
+   themes continue to show their regular text-only Send button. */
+.chat-send-icon {
+  display: none;
+}

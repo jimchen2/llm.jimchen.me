@@ -59,8 +59,21 @@ const ChatInput = ({ onSend, placeholder, disabled = false }) => {
         placeholder={placeholder}
         disabled={disabled}
       />
-      <Button variant="primary" className="px-3 px-md-4 fw-bold" onClick={submitMessage} disabled={disabled}>
-        Send
+      <Button
+        variant="primary"
+        className="chat-send-button px-3 px-md-4 fw-bold"
+        onClick={submitMessage}
+        disabled={disabled}
+        aria-label="Send message"
+        title="Send message (Enter)"
+      >
+        <span className="chat-send-label">Send</span>
+        <svg className="chat-send-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path
+            fill="currentColor"
+            d="M3.4 20.4 20.6 12.5c.8-.4.8-1.6 0-2L3.4 2.6c-.7-.3-1.4.3-1.3 1l1 5.6 9.6 1.6-9.6 1.6-1 5.6c-.1.7.6 1.3 1.3 1Z"
+          />
+        </svg>
       </Button>
     </InputGroup>
   );
