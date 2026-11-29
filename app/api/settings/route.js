@@ -1,7 +1,11 @@
 // app/api/settings/route.js
 import { NextResponse } from 'next/server';
 import { redis } from '@/lib/redis';
-import { MODES, DEFAULT_MODE, normalizeMode } from '@/lib/modes';
+import {
+  SETTINGS_KEY,
+  buildSettingsResponse,
+  mergeSettingsUpdate,
+} from '@/lib/settings';
 import { isTestMode } from '@/lib/testMode';
 
 function isAuthorized(request) {
@@ -18,15 +22,10 @@ export async function GET(request) {
   }
 
   try {
-    const rawConfig = await redis.get('app_llm_settings');
-    const config = rawConfig ? JSON.parse(rawConfig) : {};
+    const rawConfig = await redis.get(SETTINGS_KEY);
 
     return NextResponse.json({
-      settings: {
-        model: config.model ?? process.env.DEFAULT_MODEL ?? 'gemini-3.8-flash',
-        mode: normalizeMode(config.mode),
-        modes: MODES,
-      },
+      settings: buildSettingsResponse(rawConfig),
     });
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 });
@@ -40,21 +39,18 @@ export async function POST(request) {
 
   try {
     const body = await request.json();
-    const { model, mode } = body;
-    const resolvedMode = normalizeMode(mode || DEFAULT_MODE);
+    const rawConfig = await redis.get(SETTINGS_KEY);
+    const nextSettings = mergeSettingsUpdate(rawConfig, body);
 
-    // The saved mode is a preference, so every mode (including random) can be
-    // chosen on every device. Random mode itself is read-only on a phone; that
-    // is enforced by the chat UI, not by the settings endpoint.
+    // The saved mode and theme are global user preferences across devices (one
+    // user). Random mode itself is read-only on a phone; that is enforced by
+    // the chat UI, not by the settings endpoint.
     //
-    // Save general settings persistently (mode only, not system prompts —
-    // those live in the environment, never in Redis).
-    await redis.set(
-      'app_llm_settings',
-      JSON.stringify({ model, mode: resolvedMode })
-    );
+    // Save general settings persistently (model, mode, theme — never system
+    // prompts, which live in the environment).
+    await redis.set(SETTINGS_KEY, JSON.stringify(nextSettings));
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, settings: nextSettings });
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

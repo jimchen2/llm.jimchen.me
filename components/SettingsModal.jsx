@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from 'react';
 import { Modal, Form, Button, Dropdown } from 'react-bootstrap';
-import { applyThemePreference } from '../lib/theme';
+import { applyThemePreference, normalizeTheme } from '../lib/theme';
 import useActiveTheme from '../lib/useActiveTheme';
 
 export default function SettingsModal({
@@ -46,8 +46,27 @@ export default function SettingsModal({
   }, [show, openModeDropdown]);
 
   const handleThemeChange = async (newTheme) => {
-    setTheme(newTheme);
-    await applyThemePreference(newTheme);
+    const resolvedTheme = normalizeTheme(newTheme);
+    setTheme(resolvedTheme);
+    setSettings((prev) => ({ ...prev, theme: resolvedTheme }));
+    await applyThemePreference(resolvedTheme);
+
+    if (settings.dbToken) {
+      try {
+        await fetch('/api/settings', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-db-token': settings.dbToken,
+          },
+          body: JSON.stringify({
+            theme: resolvedTheme,
+          }),
+        });
+      } catch {
+        // ignore — local preference is still applied
+      }
+    }
   };
 
   // Switch modes — used by the Mode dropdown and the 1/2/3/4 keys in Settings.

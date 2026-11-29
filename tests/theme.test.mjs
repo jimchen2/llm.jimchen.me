@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {
   THEME_INIT_SCRIPT,
+  applyThemePreference,
   getRootThemeAttribute,
   getSavedTheme,
   initializeTheme,
   normalizeTheme,
   parseThemeCookie,
+  subscribeToThemeChange,
 } from '../lib/theme.js';
 
 function runInitScript({ cookie = '', presetDatasetTheme } = {}) {
@@ -106,6 +108,43 @@ test('initializeTheme syncs documentElement.dataset.theme from document.cookie',
     assert.equal(initializeTheme(), 'light');
     assert.equal('theme' in globalThis.document.documentElement.dataset, false);
   } finally {
+    if (previousDocument === undefined) {
+      delete globalThis.document;
+    } else {
+      globalThis.document = previousDocument;
+    }
+  }
+});
+
+test('applyThemePreference updates cookie, root dataset, and notifies listeners', async () => {
+  const previousDocument = globalThis.document;
+  let notifications = 0;
+  const unsubscribe = subscribeToThemeChange(() => {
+    notifications += 1;
+  });
+
+  try {
+    globalThis.document = {
+      cookie: '',
+      documentElement: { dataset: {} },
+    };
+
+    assert.equal(await applyThemePreference('telegram'), 'telegram');
+    assert.match(globalThis.document.cookie, /^theme=telegram;/);
+    assert.equal(globalThis.document.documentElement.dataset.theme, 'telegram');
+    assert.equal(notifications, 1);
+
+    assert.equal(await applyThemePreference('brutalist'), 'brutalist');
+    assert.match(globalThis.document.cookie, /^theme=brutalist;/);
+    assert.equal(globalThis.document.documentElement.dataset.theme, 'brutalist');
+    assert.equal(notifications, 2);
+
+    assert.equal(await applyThemePreference('light'), 'light');
+    assert.match(globalThis.document.cookie, /^theme=light;/);
+    assert.equal('theme' in globalThis.document.documentElement.dataset, false);
+    assert.equal(notifications, 3);
+  } finally {
+    unsubscribe();
     if (previousDocument === undefined) {
       delete globalThis.document;
     } else {
