@@ -65,8 +65,9 @@ https://github.com/jimchen2/llm.jimchen.me/raw/refs/heads/master/public/annoying
 
 ### Themes
 
-Settings → Theme switches the appearance and remembers the choice in a
-`theme` cookie:
+Settings → Theme switches the appearance, saves the choice on the server
+(in Redis alongside model and mode so it stays in sync across devices), and
+caches it in a `theme` cookie for instant first paint:
 
 - **Light** — the original Bootstrap layout.
 - **Dark** — Dark Reader over the original layout.

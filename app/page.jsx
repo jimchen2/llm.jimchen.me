@@ -18,6 +18,8 @@ import {
   isComputerDevice,
   randomModeHeaders,
 } from "../lib/desktopGate";
+import { applyThemePreference, normalizeTheme } from "../lib/theme";
+import { readActiveTheme } from "../lib/useActiveTheme";
 
 // Placeholder sent in x-db-token while the server runs in test mode (TEST_MODE=true).
 const TEST_MODE_TOKEN = "test-mode";
@@ -148,11 +150,14 @@ export default function App({ routeMode = "default" }) {
           typeof window !== "undefined" && window.location.pathname === "/"
             ? data.settings.mode || routeMode
             : routeMode;
+        const resolvedTheme = normalizeTheme(data.settings.theme);
         setSettings({
           dbToken: token,
           model: data.settings.model ?? "gemini-3.8-flash",
           mode: initialMode,
+          theme: resolvedTheme,
         });
+        applyThemePreference(resolvedTheme);
       } else {
         setSettings((prev) => ({ ...prev, dbToken: token, mode: routeMode }));
       }
@@ -165,16 +170,26 @@ export default function App({ routeMode = "default" }) {
 
   const handleOpenSettings = async () => {
     if (settings.dbToken) {
-      // Refresh model from server, but don't reset mode — mode is per-conversation
-      // and only resets on page refresh or new chat.
+      // Refresh model and theme from server, but don't reset mode — mode is
+      // per-conversation and only resets on page refresh or new chat.
       try {
         const res = await fetch("/api/settings", {
           headers: { "x-db-token": settings.dbToken },
         });
         if (res.ok) {
           const data = await res.json();
-          if (data.settings?.model) {
-            setSettings((prev) => ({ ...prev, model: data.settings.model }));
+          if (data.settings) {
+            const serverTheme = data.settings.theme
+              ? normalizeTheme(data.settings.theme)
+              : undefined;
+            setSettings((prev) => ({
+              ...prev,
+              ...(data.settings.model ? { model: data.settings.model } : {}),
+              ...(serverTheme ? { theme: serverTheme } : {}),
+            }));
+            if (serverTheme) {
+              applyThemePreference(serverTheme);
+            }
           }
         }
       } catch {
@@ -410,6 +425,7 @@ export default function App({ routeMode = "default" }) {
 
   const saveSettings = async () => {
     try {
+      const resolvedTheme = normalizeTheme(settings.theme ?? readActiveTheme());
       const res = await fetch("/api/settings", {
         method: "POST",
         headers: {
@@ -419,6 +435,7 @@ export default function App({ routeMode = "default" }) {
         body: JSON.stringify({
           model: settings.model,
           mode: settings.mode,
+          theme: resolvedTheme,
         }),
       });
 
