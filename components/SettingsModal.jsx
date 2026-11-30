@@ -21,7 +21,7 @@ export default function SettingsModal({
 }) {
   // 'default' | 'grammar' | 'practical' | 'random' label shown on the Mode toggle.
   const MODE_LABELS = {
-    default: 'Default mode (1)',
+    default: 'Coding mode (1)',
     grammar: 'Russian mode ↗ (2)',
     practical: 'Short conversation mode ↗ (3)',
     random: 'Random mode — no system prompt ↗',
@@ -194,7 +194,7 @@ export default function SettingsModal({
                     switchMode('default');
                   }}
                 >
-                  Default mode (1)
+                  Coding mode (1)
                 </Dropdown.Item>
                 <Dropdown.Item
                   active={settings.mode === 'grammar'}
