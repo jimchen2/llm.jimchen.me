@@ -882,43 +882,50 @@ html[data-theme="telegram"] .chat-mobile-sidebar .text-secondary {
   color: var(--tg-text-secondary) !important;
 }
 
-/* ---- Archived chats (Web A's archived folder) ---- */
-/* The folder sits above the chat list; opening it swaps the list for the
-   archived conversations, with a back arrow in its own header. */
-html[data-theme="telegram"] .chat-sidebar .chat-archive-entry,
-html[data-theme="telegram"] .chat-mobile-sidebar .chat-archive-entry {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
+/* ---- Archived chats (their own page, /archive) ---- */
+/* The chat list carries no archive folder: the archived conversations live on
+   a page of their own, reached from Settings → Archived chats. Web A shows
+   them as the same left-column island, so the pane floats over the wallpaper
+   exactly like the chat list does. The gap around that island is padding on
+   the page rather than a margin on the pane: the pane is full height (h-100),
+   so a margin would push it out of the viewport. */
+html[data-theme="telegram"] .chat-app-root.archive-page {
+  padding: 1rem !important;
+}
 
-  margin: 0.25rem 0.5rem 0.125rem;
-  padding: 0.5rem 0.625rem;
+html[data-theme="telegram"] .chat-app-root > .archive-pane {
+  position: relative;
+  z-index: 1;
 
-  color: var(--tg-text) !important;
-  background: transparent !important;
+  overflow: hidden;
+  width: clamp(20rem, 40vw, 30rem);
+  max-width: 100%;
+
   border: 0 !important;
-  border-radius: var(--tg-radius-list-item) !important;
-  font-family: var(--tg-font);
-  font-size: 1rem;
-  text-align: left;
-  transition: background-color 0.15s ease;
+  border-radius: var(--tg-radius-island);
+  background: var(--tg-background) !important;
+  box-shadow: var(--tg-shadow-island);
 }
 
-html[data-theme="telegram"] .chat-sidebar .chat-archive-entry:hover,
-html[data-theme="telegram"] .chat-mobile-sidebar .chat-archive-entry:hover {
-  background: var(--tg-chat-hover) !important;
+/* The row's second line, Web A's secondary text under the chat title. */
+html[data-theme="telegram"] .archive-row-meta {
+  overflow: hidden;
+  margin-top: 0.125rem;
+  color: var(--tg-text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-html[data-theme="telegram"] .chat-archive-entry-icon svg {
-  width: 1.375rem;
-  height: 1.375rem;
-  fill: var(--tg-icon-secondary);
-  opacity: 1;
+html[data-theme="telegram"] .archive-hint {
+  color: var(--tg-text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.35;
 }
 
-html[data-theme="telegram"] .chat-archive-entry-label {
-  color: var(--tg-text);
-  font-weight: 500;
+html[data-theme="telegram"] .archive-empty {
+  color: var(--tg-text-secondary);
 }
 
 html[data-theme="telegram"] .chat-archive-count {
@@ -927,7 +934,7 @@ html[data-theme="telegram"] .chat-archive-count {
   font-size: 0.875rem;
 }
 
-/* The archive header: a back arrow and the name of the folder. */
+/* The archive header: a back arrow to the chats and the name of the page. */
 html[data-theme="telegram"] .chat-sidebar .chat-archive-bar,
 html[data-theme="telegram"] .chat-mobile-sidebar .chat-archive-bar {
   padding: 0.5rem 0.75rem !important;
@@ -962,6 +969,13 @@ html[data-theme="telegram"] .chat-archive-title {
 /* The archive / unarchive button on a chat row. */
 html[data-theme="telegram"] .chat-sidebar .list-group-item .chat-row-action svg,
 html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item .chat-row-action svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: currentColor;
+}
+
+/* The Archived chats button inside the Settings dialog. */
+html[data-theme="telegram"] .settings-archive-icon {
   width: 1.25rem;
   height: 1.25rem;
   fill: currentColor;

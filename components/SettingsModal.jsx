@@ -6,6 +6,13 @@ import { Modal, Form, Button, Dropdown } from 'react-bootstrap';
 import { applyThemePreference, normalizeTheme } from '../lib/theme';
 import useActiveTheme from '../lib/useActiveTheme';
 
+// The box-with-a-lid icon Telegram uses for the archive.
+const ArchiveIcon = () => (
+  <svg className="settings-archive-icon" viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+    <path d="M20.54 5.23l-1.39-1.68A1.45 1.45 0 0 0 17.9 3H6.1a1.47 1.47 0 0 0-1.26.55L3.46 5.23A1.99 1.99 0 0 0 3 6.5V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.5a1.99 1.99 0 0 0-.46-1.27zM12 17.5L6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h11.94l.81 1H5.12z" />
+  </svg>
+);
+
 export default function SettingsModal({
   show,
   onHide,
@@ -45,6 +52,14 @@ export default function SettingsModal({
     const timer = setTimeout(() => setModeDropdownOpen(true), 60);
     return () => clearTimeout(timer);
   }, [show, openModeDropdown]);
+
+  // The archived chats are kept out of sight on a page of their own (/archive):
+  // the chat list has no folder and no badge for them any more, so this button
+  // is the way in. Close the dialog first, then go there.
+  const openArchivePage = () => {
+    onHide?.();
+    window.location.href = '/archive';
+  };
 
   const handleThemeChange = async (newTheme) => {
     const resolvedTheme = normalizeTheme(newTheme);
@@ -231,6 +246,24 @@ export default function SettingsModal({
                 Random mode is read-only on this device. Open it on a computer to send messages.
               </Form.Text>
             )}
+          </Form.Group>
+
+          <Form.Group className="mb-3">
+            <Form.Label className="fw-bold">Archived chats</Form.Label>
+            <Button
+              variant="outline-dark"
+              className="settings-archive-button w-100"
+              onClick={openArchivePage}
+            >
+              <ArchiveIcon />
+              <span className="settings-archive-label">Open archived chats</span>
+              <span className="settings-archive-arrow" aria-hidden="true">↗</span>
+            </Button>
+            <Form.Text className="text-muted">
+              Archived chats are kept off the chat list and wait on a page of
+              their own. A chat idle for more than a day is archived
+              automatically.
+            </Form.Text>
           </Form.Group>
         </Form>
       </Modal.Body>

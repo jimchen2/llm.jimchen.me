@@ -9,6 +9,8 @@ import MessageNode from "../components/MessageNode";
 import ChatAvatar from "../components/ChatAvatar";
 import { updateReplyContent } from "../lib/replyContent";
 import {
+  getModeChatPath,
+  getModeHomePath,
   getModeLabel,
   getModeMessages,
   getModeMaxMessages,
@@ -83,6 +85,11 @@ const ChatInput = ({ onSend, placeholder, disabled = false }) => {
 
 export default function App({ routeMode = "default" }) {
   const [conversations, setConversations] = useState([]);
+  // Chats that are open but not in the chat list: archived ones opened from
+  // /archive. Their rows are kept here so the header, the URL and the next
+  // reply still use the conversation's own mode — without putting the chat
+  // back into the list it was archived out of.
+  const [hiddenConversations, setHiddenConversations] = useState([]);
   const [activeConversation, setActiveConversation] = useState(null);
   const [messages, setMessages] = useState({});
   const [currentId, setCurrentId] = useState(null);
@@ -109,15 +116,6 @@ export default function App({ routeMode = "default" }) {
   const [hasMoreConv, setHasMoreConv] = useState(true);
   const [isLoadingConv, setIsLoadingConv] = useState(false);
 
-  // The archive (Telegram-style): conversations the user put away by hand, and
-  // conversations that went idle for more than a day and were archived
-  // automatically.
-  const [archiveOpen, setArchiveOpen] = useState(false);
-  const [archivedConversations, setArchivedConversations] = useState([]);
-  const [archivedCount, setArchivedCount] = useState(0);
-  const [hasMoreArchived, setHasMoreArchived] = useState(false);
-  const [isLoadingArchived, setIsLoadingArchived] = useState(false);
-
   const isInitializedRef = useRef(false);
 
   // A mode-specific route already tells us which copy to show; on the default
@@ -131,17 +129,14 @@ export default function App({ routeMode = "default" }) {
     mode: routeMode,
   });
 
-  const modePrefix = (mode) => mode === "default" ? "" : mode === "grammar" ? "/russian" : `/${mode}`;
-  const homePath = modePrefix(routeMode) || "/";
+  const homePath = getModeHomePath(routeMode);
   const pageMode = routeMode === "default" ? settings.mode : routeMode;
-  // An archived conversation is not in the chat list any more, but it can
-  // still be open — so both lists are searched for it.
+  // The chat list first, then the archived chats that are open but hidden.
   const findConversation = (id) =>
     conversations.find((conversation) => conversation.id === id) ||
-    archivedConversations.find((conversation) => conversation.id === id);
+    hiddenConversations.find((conversation) => conversation.id === id);
   const getConversationMode = (id) => findConversation(id)?.mode || pageMode;
-  const chatPath = (id, mode = pageMode) =>
-    `${modePrefix(mode)}/chat/${id}`;
+  const chatPath = (id, mode = pageMode) => getModeChatPath(mode, id);
 
   // A conversation can have a different mode than the route it was opened on;
   // prefer the conversation's saved mode, otherwise use the page's mode.
@@ -250,9 +245,6 @@ export default function App({ routeMode = "default" }) {
 
   const initializeApp = async (token) => {
     loadConversations(token, 0);
-    // The archive folder in the sidebar shows how many conversations are in
-    // it, so the count is fetched up front.
-    loadArchivedCount(token);
 
     const pathname = window.location.pathname;
     const params = new URLSearchParams(window.location.search);
@@ -377,58 +369,29 @@ export default function App({ routeMode = "default" }) {
       .finally(() => setIsLoadingConv(false));
   };
 
-  // The archived conversations. The endpoint also reports how many there are
-  // in total, which the sidebar shows as a badge on the archive folder.
-  const loadArchivedConversations = (dbToken, offset = 0) => {
-    setIsLoadingArchived(true);
-    fetch(`/api/archive?offset=${offset}&limit=10`, { headers: { "x-db-token": dbToken } })
-      .then(async (r) => {
-        if (!r.ok) {
-          throw new Error(`Failed to load archived conversations (${r.status})`);
-        }
-        return r.json();
-      })
-      .then((data) => {
-        const rows = Array.isArray(data?.items) ? data.items.filter((c) => c && c.id) : [];
-        if (typeof data?.count === "number") setArchivedCount(data.count);
-        if (offset === 0) {
-          setArchivedConversations(rows);
-        } else {
-          setArchivedConversations((prev) => [...prev, ...rows]);
-        }
-        setHasMoreArchived(rows.length === 10);
-      })
-      .catch((err) => {
-        console.error(err);
-        if (offset === 0) setHasMoreArchived(false);
-      })
-      .finally(() => setIsLoadingArchived(false));
-  };
-
-  // Just the number of archived conversations, for the badge on the archive
-  // folder. No rows are hydrated for this.
-  const loadArchivedCount = (dbToken) => {
-    fetch(`/api/archive?limit=0`, { headers: { "x-db-token": dbToken } })
-      .then(async (r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data && typeof data.count === "number") setArchivedCount(data.count);
-      })
-      .catch(() => {
-        // The badge is a nicety — ignore a failed count.
+  // The row of a single conversation, for a chat that the list does not hold
+  // (an archived one opened from /archive). Without it the page would fall
+  // back to the mode saved in settings and answer in the wrong mode.
+  const loadHiddenConversation = async (dbToken, id) => {
+    try {
+      const res = await fetch(`/api/conversations?id=${encodeURIComponent(id)}`, {
+        headers: { "x-db-token": dbToken },
       });
+      if (!res.ok) return;
+      const row = await res.json();
+      if (!row || !row.id) return;
+      setHiddenConversations((prev) =>
+        prev.some((conversation) => conversation.id === row.id) ? prev : [...prev, row]
+      );
+    } catch {
+      // The chat is gone or unreachable: the page keeps working without it.
+    }
   };
 
-  const handleOpenArchive = () => {
-    setArchiveOpen(true);
-    loadArchivedConversations(settings.dbToken, 0);
-  };
-
-  const handleCloseArchive = () => {
-    setArchiveOpen(false);
-  };
-
-  // Move a conversation into the archive (or take it out again). The server
-  // keeps the truth; the lists are updated here so the UI reacts at once.
+  // Archive a chat, or put an archived one back. The archive itself is not
+  // listed here any more: it lives on its own page (/archive, reached from
+  // Settings → Archived chats), so archiving simply takes the chat out of this
+  // list and unarchiving brings it back. The server keeps the truth.
   const handleArchiveConversation = async (id, archived) => {
     if (!settings.dbToken) return;
     const source = findConversation(id);
@@ -445,27 +408,26 @@ export default function App({ routeMode = "default" }) {
 
       if (archived) {
         setConversations((prev) => prev.filter((c) => c.id !== id));
-        setArchivedConversations((prev) => {
-          const row = prev.find((c) => c.id === id) ||
-            (source ? { ...source, archived: true } : null);
-          if (!row) return prev;
-          return [{ ...row, archived: true }, ...prev.filter((c) => c.id !== id)];
-        });
-        setArchivedCount((prev) => prev + 1);
+        if (source) {
+          // The chat may still be open here: keep its row so the mode stays
+          // right, but out of the list — it now lives on /archive.
+          setHiddenConversations((prev) =>
+            prev.some((c) => c.id === id) ? prev : [...prev, { ...source, archived: true }]
+          );
+        }
+      } else if (source) {
+        setConversations((prev) => [
+          { ...source, archived: false },
+          ...prev.filter((c) => c.id !== id),
+        ]);
       } else {
-        setArchivedConversations((prev) => prev.filter((c) => c.id !== id));
-        setConversations((prev) => {
-          const row = prev.find((c) => c.id === id) ||
-            (source ? { ...source, archived: false } : null);
-          if (!row) return prev;
-          return [{ ...row, archived: false }, ...prev.filter((c) => c.id !== id)];
-        });
-        setArchivedCount((prev) => Math.max(0, prev - 1));
+        // The row is not in this list (it was archived elsewhere): ask the
+        // server for the chat list again instead of inventing a row.
+        loadConversations(settings.dbToken, 0);
       }
     } catch (err) {
       console.error(err);
       // Fall back to the server's list so the UI matches the truth again.
-      loadArchivedConversations(settings.dbToken, 0);
       loadConversations(settings.dbToken, 0);
     }
   };
@@ -494,6 +456,11 @@ export default function App({ routeMode = "default" }) {
         setCurrentId(lastId);
         setActiveConversation(convId);
         setShowMobileMenu(false);
+        // An archived chat is not in the list: fetch its row so its own mode
+        // is used for the header, the URL and any reply sent from here.
+        if (!conversations.some((conversation) => conversation.id === convId)) {
+          loadHiddenConversation(dbToken, convId);
+        }
       })
       .catch((err) => {
         console.error(err);
@@ -541,7 +508,7 @@ export default function App({ routeMode = "default" }) {
       body: JSON.stringify({ id }),
     });
     setConversations((prev) => prev.filter((c) => c.id !== id));
-    setArchivedConversations((prev) => prev.filter((c) => c.id !== id));
+    setHiddenConversations((prev) => prev.filter((c) => c.id !== id));
     if (activeConversation === id) handleNewChat();
   };
 
@@ -874,13 +841,8 @@ export default function App({ routeMode = "default" }) {
         ) : (
         <Sidebar
           conversations={conversations}
-          archivedConversations={archivedConversations}
-          archiveOpen={archiveOpen}
-          onOpenArchive={handleOpenArchive}
-          onCloseArchive={handleCloseArchive}
           onArchiveConversation={(id) => handleArchiveConversation(id, true)}
           onUnarchiveConversation={(id) => handleArchiveConversation(id, false)}
-          archivedCount={archivedCount}
           activeConversation={activeConversation}
           handleNewChat={handleNewChat}
           loadMessages={loadMessages}
@@ -890,9 +852,6 @@ export default function App({ routeMode = "default" }) {
           loadMore={() => loadConversations(settings.dbToken, conversations.length)}
           hasMore={hasMoreConv}
           isLoading={isLoadingConv}
-          loadMoreArchived={() => loadArchivedConversations(settings.dbToken, archivedConversations.length)}
-          archivedHasMore={hasMoreArchived}
-          isLoadingArchived={isLoadingArchived}
           onCollapse={() => setSidebarCollapsed(true)}
         />
         )}
@@ -911,13 +870,8 @@ export default function App({ routeMode = "default" }) {
         <Offcanvas.Body className="p-0">
           <Sidebar
             conversations={conversations}
-            archivedConversations={archivedConversations}
-            archiveOpen={archiveOpen}
-            onOpenArchive={handleOpenArchive}
-            onCloseArchive={handleCloseArchive}
             onArchiveConversation={(id) => handleArchiveConversation(id, true)}
             onUnarchiveConversation={(id) => handleArchiveConversation(id, false)}
-            archivedCount={archivedCount}
             activeConversation={activeConversation}
             handleNewChat={handleNewChat}
             loadMessages={loadMessages}
@@ -927,9 +881,6 @@ export default function App({ routeMode = "default" }) {
             loadMore={() => loadConversations(settings.dbToken, conversations.length)}
             hasMore={hasMoreConv}
             isLoading={isLoadingConv}
-            loadMoreArchived={() => loadArchivedConversations(settings.dbToken, archivedConversations.length)}
-            archivedHasMore={hasMoreArchived}
-            isLoadingArchived={isLoadingArchived}
           />
         </Offcanvas.Body>
       </Offcanvas>

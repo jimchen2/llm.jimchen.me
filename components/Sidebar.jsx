@@ -17,21 +17,14 @@ const ArchiveIcon = ({ unarchive = false }) => (
   </svg>
 );
 
-const FolderIcon = () => (
-  <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
-    <path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z" />
-  </svg>
-);
-
-export default function Sidebar({ 
-  conversations, 
-  archivedConversations = [],
-  archiveOpen = false,
-  onOpenArchive,
-  onCloseArchive,
+// The chat list, and nothing but the chat list: archived conversations are not
+// shown here and there is no folder to open. They live on their own page
+// (/archive), reached from Settings → Archived chats, so a chat that is
+// archived simply leaves this list until it is unarchived there.
+export default function Sidebar({
+  conversations,
   onArchiveConversation,
   onUnarchiveConversation,
-  archivedCount = 0,
   activeConversation, 
   handleNewChat, 
   loadMessages, 
@@ -41,9 +34,6 @@ export default function Sidebar({
   loadMore,
   hasMore,
   isLoading,
-  loadMoreArchived,
-  archivedHasMore,
-  isLoadingArchived,
   onCollapse
 }) {
 
@@ -57,11 +47,7 @@ export default function Sidebar({
     const { scrollTop, scrollHeight, clientHeight } = e.target;
     // Buffer of 5 pixels to trigger load
     if (scrollHeight - scrollTop <= clientHeight + 5) {
-      if (archiveOpen) {
-        if (archivedHasMore && !isLoadingArchived) loadMoreArchived();
-      } else if (hasMore && !isLoading) {
-        loadMore();
-      }
+      if (hasMore && !isLoading) loadMore();
     }
   };
 
@@ -102,10 +88,6 @@ export default function Sidebar({
     clearTimeout(longPressTimer.current);
   };
 
-  // The list the sidebar is showing: the chat list, or the archive.
-  const visibleConversations = archiveOpen ? archivedConversations : conversations;
-  const loading = archiveOpen ? isLoadingArchived : isLoading;
-
   return (
     <div className="chat-sidebar d-flex flex-column h-100 bg-dark text-light border-end border-secondary">
       <div className="chat-sidebar-header p-3 border-bottom border-secondary d-grid gap-2">
@@ -124,10 +106,8 @@ export default function Sidebar({
           </div>
         )}
         {/* Telegram-only heading. Hidden by globals.css outside that theme,
-            where the original stacked "+ New Chat" header stays as it was.
-            The archive has its own title in the bar below, so the chat list
-            heading steps aside while it is open. */}
-        {!archiveOpen && <div className="chat-sidebar-heading" aria-hidden="true">Chats</div>}
+            where the original stacked "+ New Chat" header stays as it was. */}
+        <div className="chat-sidebar-heading" aria-hidden="true">Chats</div>
         <Button
           variant="outline-light"
           className="w-100 fw-bold chat-new-chat"
@@ -141,43 +121,15 @@ export default function Sidebar({
         </Button>
       </div>
 
-      {archiveOpen ? (
-        /* The archive has its own header: a back arrow to the chat list and
-           the name of the folder, the way Telegram's archived chats work. */
-        <div className="chat-archive-bar d-flex align-items-center gap-2 px-3 py-2">
-          <Button
-            variant="link"
-            className="chat-archive-back p-0"
-            onClick={onCloseArchive}
-            aria-label="Back to chats"
-            title="Back to chats"
-          >
-            <span aria-hidden="true">‹</span>
-          </Button>
-          <span className="chat-archive-title">Archived Chats</span>
-        </div>
-      ) : (
-        /* The archive folder sits above the chat list. */
-        <button
-          type="button"
-          className="chat-archive-entry d-flex align-items-center gap-2 w-100 border-0 text-start"
-          onClick={onOpenArchive}
-          aria-label="Open archived chats"
-        >
-          <span className="chat-archive-entry-icon" aria-hidden="true">
-            <FolderIcon />
-          </span>
-          <span className="chat-archive-entry-label flex-grow-1">Archived Chats</span>
-          {archivedCount > 0 && <span className="chat-archive-count">{archivedCount}</span>}
-        </button>
-      )}
-      
       <div className="flex-grow-1 overflow-auto p-2" onScroll={handleScroll}>
         <ListGroup variant="flush">
-          {visibleConversations.map(c => {
+          {conversations.map(c => {
             // Each conversation carries the mode it was created with, so the
             // Telegram theme can show what kind of conversation the row is.
             const conversationMode = normalizeMode(c.mode);
+            // A row here is normally not archived: archiving takes it out of
+            // this list. The flag is still read so a row that arrives archived
+            // (another tab, a stale list) offers to put it back instead.
             const isArchivedRow = isArchived(c);
             return (
               <ListGroup.Item 
@@ -238,7 +190,7 @@ export default function Sidebar({
         </ListGroup>
         
         {/* Loading Spinner / Text indicator */}
-        {loading && (
+        {isLoading && (
           <div className="text-center p-3 text-secondary">
             <small>Loading...</small>
           </div>
@@ -252,7 +204,7 @@ export default function Sidebar({
       </div>
 
       {menu && (() => {
-        const target = visibleConversations.find((c) => c.id === menu.id);
+        const target = conversations.find((c) => c.id === menu.id);
         if (!target) return null;
         return (
           <ConversationMenu
