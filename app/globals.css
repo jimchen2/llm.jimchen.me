@@ -268,3 +268,138 @@ p:has(.katex-display) {
 .chat-send-icon {
   display: none;
 }
+
+/* ==================================================== */
+/* ARCHIVE (Telegram-style chat archive)                */
+/* ==================================================== */
+
+/* The archive folder above the chat list. */
+.chat-archive-entry {
+  background: transparent;
+  color: inherit;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.chat-archive-entry:hover,
+.chat-archive-entry:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.chat-archive-entry-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.chat-archive-entry-icon svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: currentColor;
+  opacity: 0.75;
+}
+
+.chat-archive-entry-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.chat-archive-count {
+  padding: 0.1rem 0.5rem;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+/* The archive header: a back arrow and the name of the folder. */
+.chat-archive-bar {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.chat-archive-back {
+  color: inherit;
+  font-size: 1.35rem;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.chat-archive-title {
+  font-weight: 600;
+}
+
+/* The per-row action icons (archive / unarchive). */
+.chat-row-action svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: currentColor;
+  vertical-align: middle;
+}
+
+/* The popup menu a right-click (or long press) opens on a chat row. It uses
+   the same menu bubble as the message actions: the Telegram theme restyles it
+   into Web A's white card, the other themes keep this dark one. */
+.tg-menu {
+  position: fixed;
+  z-index: 1090;
+
+  display: flex;
+  flex-direction: column;
+
+  min-width: 12.5rem;
+  padding: 0.35rem 0;
+
+  color: #f8f9fa;
+  background: #212529;
+  border-radius: 0.5rem;
+  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.35);
+  font-size: 0.95rem;
+}
+
+.tg-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  width: 100%;
+  padding: 0.5rem 0.85rem;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tg-menu-item:hover,
+.tg-menu-item:focus-visible {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.tg-menu-item-danger {
+  color: #ff6b6b;
+}
+
+.tg-menu-item-danger:hover {
+  background: rgba(255, 107, 107, 0.12);
+}
+
+.tg-menu-icon {
+  flex: 0 0 auto;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.85;
+}
+
+.tg-menu-sep {
+  height: 1px;
+  margin: 0.35rem 0;
+  background: rgba(255, 255, 255, 0.15);
+}

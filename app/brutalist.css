@@ -280,6 +280,71 @@ html[data-theme="brutalist"] .chat-sidebar .btn-dark:hover:not(:disabled) {
   border-color: var(--acid);
 }
 
+/* The archive folder and its header follow the hard-edged look. */
+html[data-theme="brutalist"] .chat-sidebar .chat-archive-entry,
+html[data-theme="brutalist"] .chat-mobile-sidebar .chat-archive-entry {
+  margin: 0.25rem 0.25rem 0;
+  padding: 0.5rem 0.55rem;
+  color: var(--paper) !important;
+  background: var(--ink) !important;
+  border: 2px solid var(--paper) !important;
+  border-radius: 0 !important;
+  font-family: var(--brutalist-mono);
+}
+
+html[data-theme="brutalist"] .chat-sidebar .chat-archive-entry:hover,
+html[data-theme="brutalist"] .chat-mobile-sidebar .chat-archive-entry:hover {
+  color: var(--ink) !important;
+  background: var(--acid) !important;
+  border-color: var(--acid) !important;
+}
+
+html[data-theme="brutalist"] .chat-archive-entry-icon svg {
+  fill: currentColor;
+  opacity: 1;
+}
+
+html[data-theme="brutalist"] .chat-archive-count {
+  color: var(--ink);
+  background: var(--acid);
+  border-radius: 0;
+  font-family: var(--brutalist-mono);
+}
+
+html[data-theme="brutalist"] .chat-sidebar .chat-archive-bar,
+html[data-theme="brutalist"] .chat-mobile-sidebar .chat-archive-bar {
+  border-bottom: 2px solid var(--paper) !important;
+  color: var(--paper);
+  font-family: var(--brutalist-mono);
+}
+
+html[data-theme="brutalist"] .chat-archive-back {
+  color: var(--paper);
+}
+
+/* The popup menu on a chat row. */
+html[data-theme="brutalist"] .tg-menu {
+  color: var(--paper);
+  background: var(--ink);
+  border: 3px solid var(--paper);
+  border-radius: 0;
+  box-shadow: 6px 6px 0 var(--paper);
+  font-family: var(--brutalist-mono);
+}
+
+html[data-theme="brutalist"] .tg-menu-item:hover {
+  color: var(--ink);
+  background: var(--acid);
+}
+
+html[data-theme="brutalist"] .tg-menu-item-danger {
+  color: var(--danger);
+}
+
+html[data-theme="brutalist"] .tg-menu-sep {
+  background: var(--paper);
+}
+
 html[data-theme="brutalist"] .chat-sidebar-rail {
   background: var(--ink) !important;
   border-right: var(--hard-rule) !important;
