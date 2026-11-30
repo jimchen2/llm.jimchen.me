@@ -117,10 +117,12 @@ export async function POST(req) {
   const now = Date.now();
   const resolvedMode = normalizeMode(mode || DEFAULT_MODE);
 
-  // Random mode is read-only on phones/tablets: the chat UI never sends this
-  // request there, and the server keeps the same check so a random conversation
-  // cannot be created from one by accident. Reading random conversations is
-  // never gated (`GET` above lists them for every device).
+  // The computer-only write gate for random mode is currently disabled:
+  // allowsRandomMode() accepts every device (its original User-Agent + header
+  // check is commented out in lib/desktopGate.js, kept for later), so a phone
+  // can create random conversations too. The check is kept here so the gate
+  // can be restored later. Reading is never gated (`GET` above lists them for
+  // every device).
   if (modeWriteRequiresComputer(resolvedMode) && !allowsRandomMode(req)) {
     return NextResponse.json({ error: 'random_mode_desktop_only' }, { status: 403 });
   }

@@ -1,8 +1,9 @@
 // app/random/page.jsx
 //
-// Random mode: no system prompt at all. Available on every device — the mode
-// can be picked from the Mode dropdown anywhere; on a phone the chat is shown
-// read-only (no composer, no edit/branch/delete).
+// Random mode: no system prompt at all. Available and fully usable on every
+// device — the mode can be picked from the Mode dropdown anywhere, and a phone
+// gets the same composer and edit/branch/delete actions as a computer (the old
+// read-only gate is disabled; its code is commented out in lib/desktopGate.js).
 'use client';
 
 import App from '../page';

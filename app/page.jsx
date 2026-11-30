@@ -92,13 +92,12 @@ export default function App({ routeMode = "default" }) {
   const [openModeDropdown, setOpenModeDropdown] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  // Whether the device behaves like a computer (hover-capable, fine pointer).
-  // Resolved from the device's pointer/hover capabilities and User-Agent — a
-  // phone asking for the "desktop site" still reports a coarse pointer, so it
-  // stays a non-computer. Random mode is fully visible everywhere; on anything
-  // that is not a computer it is read-only (see randomReadOnly below). The lazy
-  // initializer keeps the first client render correct (the random-mode routes
-  // mount their App only in the browser, see components/RandomModeGate.jsx).
+  // Whether the device behaves like a computer. The computer-only gate for
+  // random mode is currently DISABLED: the cursor/pointer detection in
+  // lib/desktopGate.js is commented out (kept for later), so isComputerDevice()
+  // reports every device — phones included — as a computer and random mode is
+  // fully usable everywhere. This state and the read-only wiring below are
+  // kept so the gate can be restored by uncommenting that detection.
   const [isComputer, setIsComputer] = useState(() => isComputerDevice());
 
   // Authentication Modal State
@@ -137,10 +136,10 @@ export default function App({ routeMode = "default" }) {
     (activeConversation && getConversationMode(activeConversation)) || pageMode;
   const mode = requestedMode;
   const uiMode = modeResolved ? mode : null;
-  // Random mode is visible everywhere, just like any other conversation. On a
-  // phone or tablet it is read-only: the whole chat (including its history) is
-  // shown, but the composer and the message-editing actions are disabled, so
-  // nothing can be typed into or changed from that device.
+  // Random mode works like any other conversation on every device, phones
+  // included. While the gate in lib/desktopGate.js is disabled, isComputer is
+  // always true, so this is always false; the read-only wiring (composer,
+  // message actions, notice) is kept for restoring the gate later.
   const randomReadOnly = modeIsReadOnlyOnDevice(mode, isComputer);
 
   const endOfMessagesRef = useRef(null);
@@ -213,8 +212,8 @@ export default function App({ routeMode = "default" }) {
   };
 
   // Ctrl+Shift+P toggles the settings dialog (the "settings mode"). While it
-  // is open, 1/2/3 switch the common modes; 4 selects random mode (read-only on
-  // a phone, like every other way of entering it there).
+  // is open, 1/2/3 switch the common modes; 4 selects random mode (available on
+  // every device, phones included).
   useEffect(() => {
     const onKeyDown = (e) => {
       if (!e.ctrlKey || !e.shiftKey || e.altKey || e.repeat) return;
@@ -345,7 +344,7 @@ export default function App({ routeMode = "default" }) {
         // Guard against phantom rows (e.g. conversations whose Redis hash
         // expired but whose ID lingered in the index). Random-mode
         // conversations are listed exactly like every other conversation, on
-        // every device — on a phone they simply open read-only.
+        // every device, and open fully usable on a phone too.
         const rows = Array.isArray(data) ? data.filter((c) => c && c.id) : [];
 
         if (offset === 0) {
@@ -484,7 +483,8 @@ export default function App({ routeMode = "default" }) {
       if (!settings.dbToken) alert("Please authenticate first.");
       return;
     }
-    // Random mode is read-only on a phone or tablet: never send from there.
+    // Guard kept from the computer-only gate (currently disabled, so this is
+    // never true): when randomReadOnly is on, never send from that device.
     if (randomReadOnly) return;
 
     const content = text;
@@ -544,7 +544,8 @@ export default function App({ routeMode = "default" }) {
           headers: {
             "Content-Type": "application/json",
             "x-db-token": settings.dbToken,
-            // Random-mode writes need a computer; the server checks this header.
+            // Unlock header kept from the computer-only gate; the server-side
+            // check is currently disabled (see lib/desktopGate.js).
             ...randomModeHeaders(conversationMode, isComputer),
           },
           body: JSON.stringify({ id: convId, title, mode: conversationMode }),

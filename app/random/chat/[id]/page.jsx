@@ -1,8 +1,8 @@
 // app/random/chat/[id]/page.jsx
 //
-// Random mode (no system prompt), visible on every device. Kept as its own
+// Random mode (no system prompt), available on every device. Kept as its own
 // route so a reload, bookmark or shared link reopens the same conversation in
-// the same mode; on a phone the chat is read-only.
+// the same mode; a phone can read and write it just like a computer.
 'use client';
 
 import App from '../../../page';

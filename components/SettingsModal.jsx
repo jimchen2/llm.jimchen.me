@@ -14,9 +14,10 @@ export default function SettingsModal({
   onSave,
   routeMode = 'default',
   openModeDropdown = false,
-  // Random mode is listed and selectable everywhere, exactly like the other
-  // modes. On a device that is not a computer it opens read-only (no input),
-  // so the option gets a small hint below the dropdown instead of a block.
+  // Random mode is listed, selectable and fully usable everywhere, exactly
+  // like the other modes. The read-only hint below is kept from the old
+  // computer-only gate (currently disabled in lib/desktopGate.js), so this
+  // prop is now true on every device and the hint never shows.
   randomModeAvailable = false,
 }) {
   // 'default' | 'grammar' | 'practical' | 'random' label shown on the Mode toggle.
@@ -71,8 +72,8 @@ export default function SettingsModal({
 
   // Switch modes — used by the Mode dropdown and the 1/2/3/4 keys in Settings.
   const switchMode = async (newMode) => {
-    // Random mode is persisted like every other mode, on every device. Only
-    // sending messages needs a computer (the chat is read-only elsewhere).
+    // Random mode is persisted like every other mode, on every device, and
+    // sending messages works from a phone as well (the gate is disabled).
     const isRandom = newMode === 'random';
 
     setSettings({ ...settings, mode: newMode });
@@ -107,8 +108,8 @@ export default function SettingsModal({
       return;
     }
     if (isRandom) {
-      // Random mode has its own route on every device. On a phone the route
-      // renders the normal chat UI read-only instead of hiding it.
+      // Random mode has its own route on every device; a phone gets the same
+      // normal, fully usable chat UI as a computer.
       window.location.href = '/random';
       return;
     }
@@ -120,7 +121,7 @@ export default function SettingsModal({
 
   // Settings mode: while the dialog is open, 1 / 2 / 3 jump straight to
   // Default / Russian / Short conversation mode, and 4 to random mode
-  // (available everywhere; read-only on a phone). Ignored while the user is
+  // (available and fully usable on every device). Ignored while the user is
   // typing in a form field or while modifier keys are held.
   useEffect(() => {
     if (!show) return;
