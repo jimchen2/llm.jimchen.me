@@ -6,7 +6,10 @@ import MarkdownIt from 'markdown-it';
 import mk from '@vscode/markdown-it-katex';
 import MessageMenu from './MessageMenu';
 import useActiveTheme from '../lib/useActiveTheme';
-import { isComputerDevice } from '../lib/desktopGate';
+// Device gate (disabled): the cursor/pointer detection in lib/desktopGate.js is
+// no longer consulted; taps and right-clicks keep working as before because the
+// ground layer is driven per gesture through the pointer type.
+// import { isComputerDevice } from '../lib/desktopGate';
 
 const md = new MarkdownIt({ html: true, breaks: true }).use(mk);
 
@@ -75,9 +78,9 @@ const INTERACTIVE_SELECTOR = 'a, button, input, textarea, select, label, option,
 export default function MessageNode({
   msg, siblings, index, switchBranch, handleCopy,
   handleBranch, deleteMessage, modelName,
-  // Read-only turns (random mode opened on a phone/tablet): the message is
-  // still shown in full, but the actions that change the conversation — Edit,
-  // Branch and Delete — are hidden. Copy still works.
+  // Read-only turns used to hide Edit / Branch / Delete (random mode opened on a
+  // phone/tablet). Device gate disabled: random mode is writable everywhere, so
+  // this is always false. Every `!readOnly` branch below is kept in place.
   readOnly = false,
 }) {
   const [isEditing, setIsEditing] = useState(false);
@@ -94,8 +97,10 @@ export default function MessageNode({
   const isTelegram = theme === 'telegram';
   // A computer right-clicks; a phone or tablet has no right button, so a
   // single tap on the message opens the same menu. Hybrid devices that report
-  // a mouse are still handled per gesture through the pointer type.
-  const [isComputer, setIsComputer] = useState(true);
+  // a mouse are still handled per gesture through the pointer type. Device gate
+  // (disabled): every device is treated as a computer here, which only means a
+  // tap is detected through the gesture's own pointer type below.
+  const [isComputer] = useState(true);
   const lastPointerType = useRef('mouse');
   const [menu, setMenu] = useState(null); // { x, y } of the pointer
   const [toast, setToast] = useState('');
@@ -104,9 +109,10 @@ export default function MessageNode({
   // message underneath.
   const ignoreTapsUntil = useRef(0);
 
-  useEffect(() => {
-    setIsComputer(isComputerDevice());
-  }, []);
+  // Device gate (disabled): restore the cursor/pointer check with the gate.
+  // useEffect(() => {
+  //   setIsComputer(isComputerDevice());
+  // }, []);
 
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 

@@ -14,10 +14,11 @@ export default function SettingsModal({
   onSave,
   routeMode = 'default',
   openModeDropdown = false,
-  // Random mode is listed and selectable everywhere, exactly like the other
-  // modes. On a device that is not a computer it opens read-only (no input),
-  // so the option gets a small hint below the dropdown instead of a block.
-  randomModeAvailable = false,
+  // Device gate (disabled): random mode is selectable and writable on every
+  // device, phones included, so this is always true. It used to say whether the
+  // device was a computer; the hint below the dropdown appeared when it was not.
+  // Restore it together with the gate in lib/desktopGate.js.
+  randomModeAvailable = true,
 }) {
   // 'default' | 'grammar' | 'practical' | 'random' label shown on the Mode toggle.
   const MODE_LABELS = {
@@ -71,8 +72,8 @@ export default function SettingsModal({
 
   // Switch modes — used by the Mode dropdown and the 1/2/3/4 keys in Settings.
   const switchMode = async (newMode) => {
-    // Random mode is persisted like every other mode, on every device. Only
-    // sending messages needs a computer (the chat is read-only elsewhere).
+    // Random mode is persisted like every other mode, on every device, and is
+    // writable there too (the old read-only-on-a-phone gate is disabled).
     const isRandom = newMode === 'random';
 
     setSettings({ ...settings, mode: newMode });
@@ -107,8 +108,8 @@ export default function SettingsModal({
       return;
     }
     if (isRandom) {
-      // Random mode has its own route on every device. On a phone the route
-      // renders the normal chat UI read-only instead of hiding it.
+      // Random mode has its own route on every device, phones included, and the
+      // normal (writable) chat UI renders there.
       window.location.href = '/random';
       return;
     }
@@ -120,8 +121,8 @@ export default function SettingsModal({
 
   // Settings mode: while the dialog is open, 1 / 2 / 3 jump straight to
   // Default / Russian / Short conversation mode, and 4 to random mode
-  // (available everywhere; read-only on a phone). Ignored while the user is
-  // typing in a form field or while modifier keys are held.
+  // (available and writable everywhere). Ignored while the user is typing in a
+  // form field or while modifier keys are held.
   useEffect(() => {
     if (!show) return;
 
@@ -225,11 +226,14 @@ export default function SettingsModal({
                 </Dropdown.Item>
               </Dropdown.Menu>
             </Dropdown>
+            {/* Device gate (disabled): random mode is writable on every device,
+                so the read-only hint is not shown. Kept for a later re-enable:
             {!randomModeAvailable && (
               <Form.Text className="text-muted">
                 Random mode is read-only on this device. Open it on a computer to send messages.
               </Form.Text>
             )}
+            */}
           </Form.Group>
         </Form>
       </Modal.Body>

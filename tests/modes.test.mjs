@@ -20,8 +20,8 @@ const messages = {
 };
 
 // Random mode means no system prompt at all. It keeps full memory like the
-// default mode, is read-only on phones, and its conversations never expire in
-// Redis.
+// default mode, is writable on every device (the read-only-on-a-phone gate is
+// disabled), and its conversations never expire in Redis.
 test('random mode has no system prompt, full memory and never expires', () => {
   assert.equal(normalizeMode('random'), 'random');
   assert.equal(getModeConfig('random').systemPrompt, '');
@@ -33,10 +33,11 @@ test('random mode has no system prompt, full memory and never expires', () => {
     { role: 'user', content: 'What is my name?' },
   ]);
 
-  // Read-only on a phone, writable on a computer, and kept in Redis without a
-  // TTL.
-  assert.equal(modeWriteRequiresComputer('random'), true);
-  assert.equal(modeIsReadOnlyOnDevice('random', false), true);
+  // Available and writable on every device while the device gate is disabled:
+  // the original expectations were writeRequiresComputer = true, read-only on a
+  // phone (false below) and writable on a computer. Kept in Redis without a TTL.
+  assert.equal(modeWriteRequiresComputer('random'), false);
+  assert.equal(modeIsReadOnlyOnDevice('random', false), false);
   assert.equal(modeIsReadOnlyOnDevice('random', true), false);
   assert.equal(modePersistsConversation('random'), true);
 });
@@ -114,10 +115,12 @@ test('short conversation context is capped at the latest ten messages', () => {
 // on its chat-list row and in the contact bar, so every mode needs a name and
 // an unknown/missing mode falls back to the default one.
 test('every mode has a display label, unknown modes fall back to default', () => {
-  assert.equal(getModeLabel('default'), 'Default mode');
+  assert.equal(getModeLabel('default'), 'Coding mode');
   assert.equal(getModeLabel('grammar'), 'Russian mode');
   assert.equal(getModeLabel('practical'), 'Short conversation mode');
   assert.equal(getModeLabel('random'), 'Random mode');
-  assert.equal(getModeLabel(undefined), 'Default mode');
-  assert.equal(getModeLabel('nonsense'), 'Default mode');
+  // Unknown or missing modes normalize to the default mode, whose label is
+  // "Coding mode" (see lib/modes.js).
+  assert.equal(getModeLabel(undefined), 'Coding mode');
+  assert.equal(getModeLabel('nonsense'), 'Coding mode');
 });

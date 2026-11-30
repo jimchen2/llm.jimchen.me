@@ -12,10 +12,13 @@ import {
   getModeLabel,
   getModeMessages,
   getModeMaxMessages,
-  modeIsReadOnlyOnDevice,
+  // Device gate (disabled): random mode is available on every device again.
+  // modeIsReadOnlyOnDevice,
 } from "../lib/modes";
 import {
-  isComputerDevice,
+  // Device gate (disabled): the cursor/pointer detection is kept in
+  // lib/desktopGate.js but no longer consulted.
+  // isComputerDevice,
   randomModeHeaders,
 } from "../lib/desktopGate";
 import { applyThemePreference, normalizeTheme } from "../lib/theme";
@@ -92,14 +95,13 @@ export default function App({ routeMode = "default" }) {
   const [openModeDropdown, setOpenModeDropdown] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  // Whether the device behaves like a computer (hover-capable, fine pointer).
-  // Resolved from the device's pointer/hover capabilities and User-Agent — a
-  // phone asking for the "desktop site" still reports a coarse pointer, so it
-  // stays a non-computer. Random mode is fully visible everywhere; on anything
-  // that is not a computer it is read-only (see randomReadOnly below). The lazy
-  // initializer keeps the first client render correct (the random-mode routes
-  // mount their App only in the browser, see components/RandomModeGate.jsx).
-  const [isComputer, setIsComputer] = useState(() => isComputerDevice());
+  // Whether the device behaves like a computer (hover-capable, fine pointer) —
+  // used by the old random-mode read-only gate. That gate is disabled, so every
+  // device counts as a computer and random mode is writable on phones too. The
+  // cursor/pointer detection itself is kept in lib/desktopGate.js, and the
+  // effect below that refreshed it is commented out with it — restore both
+  // together if the read-only gate is needed again.
+  const [isComputer] = useState(true);
 
   // Authentication Modal State
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -137,11 +139,14 @@ export default function App({ routeMode = "default" }) {
     (activeConversation && getConversationMode(activeConversation)) || pageMode;
   const mode = requestedMode;
   const uiMode = modeResolved ? mode : null;
-  // Random mode is visible everywhere, just like any other conversation. On a
-  // phone or tablet it is read-only: the whole chat (including its history) is
-  // shown, but the composer and the message-editing actions are disabled, so
-  // nothing can be typed into or changed from that device.
-  const randomReadOnly = modeIsReadOnlyOnDevice(mode, isComputer);
+  // Random mode is available and writable everywhere, phones and tablets
+  // included, so nothing renders read-only. The original check was:
+  //
+  //   const randomReadOnly = modeIsReadOnlyOnDevice(mode, isComputer);
+  //
+  // It is disabled with the rest of the device gate (lib/desktopGate.js) and
+  // kept under the same name so the branches that read it stay in place.
+  const randomReadOnly = false;
 
   const endOfMessagesRef = useRef(null);
 
@@ -157,8 +162,8 @@ export default function App({ routeMode = "default" }) {
         // The root route can use the saved mode directly. Don't force a full
         // page navigation to /russian or /practical just to learn the mode —
         // the route and the settings request are enough to initialize the UI.
-        // A saved random mode applies on every device; it is only read-only
-        // where randomReadOnly is true.
+        // A saved random mode applies on every device and is writable there
+        // (the old read-only-on-a-phone gate is disabled).
         const initialMode =
           typeof window !== "undefined" && window.location.pathname === "/"
             ? data.settings.mode || routeMode
@@ -213,8 +218,8 @@ export default function App({ routeMode = "default" }) {
   };
 
   // Ctrl+Shift+P toggles the settings dialog (the "settings mode"). While it
-  // is open, 1/2/3 switch the common modes; 4 selects random mode (read-only on
-  // a phone, like every other way of entering it there).
+  // is open, 1/2/3 switch the common modes; 4 selects random mode (available
+  // on every device).
   useEffect(() => {
     const onKeyDown = (e) => {
       if (!e.ctrlKey || !e.shiftKey || e.altKey || e.repeat) return;
@@ -260,7 +265,9 @@ export default function App({ routeMode = "default" }) {
   };
 
   useEffect(() => {
-    setIsComputer(isComputerDevice());
+    // Device gate (disabled): re-run the cursor/pointer detection here when the
+    // read-only gate is restored.
+    // setIsComputer(isComputerDevice());
 
     // In test mode (TEST_MODE=true on the server) no password is needed. Skip
     // the prompt and use a placeholder token, which is never stored locally.
@@ -345,7 +352,7 @@ export default function App({ routeMode = "default" }) {
         // Guard against phantom rows (e.g. conversations whose Redis hash
         // expired but whose ID lingered in the index). Random-mode
         // conversations are listed exactly like every other conversation, on
-        // every device — on a phone they simply open read-only.
+        // every device, and are fully writable there.
         const rows = Array.isArray(data) ? data.filter((c) => c && c.id) : [];
 
         if (offset === 0) {
@@ -484,8 +491,8 @@ export default function App({ routeMode = "default" }) {
       if (!settings.dbToken) alert("Please authenticate first.");
       return;
     }
-    // Random mode is read-only on a phone or tablet: never send from there.
-    if (randomReadOnly) return;
+    // Device gate (disabled): random mode is writable on every device now.
+    // if (randomReadOnly) return;
 
     const content = text;
     let convId = activeConversation;
@@ -896,6 +903,9 @@ export default function App({ routeMode = "default" }) {
                 This conversation has reached its limit of 5 exchanges (10 messages). Start a new conversation to continue.
               </div>
             )}
+            {/* Device gate (disabled): random mode is writable on every device,
+                so randomReadOnly is always false and this notice never shows.
+                Kept together with the composer/actions wiring for a re-enable. */}
             {randomReadOnly && (
               <div className="alert alert-info py-2 mb-2" role="status">
                 Random mode is read-only on this device. Open this chat on a computer to send messages.

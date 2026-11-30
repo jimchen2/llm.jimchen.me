@@ -3,10 +3,11 @@ import { redis, CACHE_TTL_SECONDS } from '@/lib/redis';
 import {
   DEFAULT_MODE,
   normalizeMode,
-  modeWriteRequiresComputer,
   modePersistsConversation,
 } from '@/lib/modes';
-import { allowsRandomMode } from '@/lib/desktopGate';
+// Device gate (disabled): random mode is available on every device now. The
+// import is kept so the read-only-on-a-computer check below can be restored.
+// import { allowsRandomMode } from '@/lib/desktopGate';
 import { isTestMode } from '@/lib/testMode';
 import { ensureTestSeed } from '@/lib/testSeed';
 
@@ -117,13 +118,13 @@ export async function POST(req) {
   const now = Date.now();
   const resolvedMode = normalizeMode(mode || DEFAULT_MODE);
 
-  // Random mode is read-only on phones/tablets: the chat UI never sends this
-  // request there, and the server keeps the same check so a random conversation
-  // cannot be created from one by accident. Reading random conversations is
-  // never gated (`GET` above lists them for every device).
-  if (modeWriteRequiresComputer(resolvedMode) && !allowsRandomMode(req)) {
-    return NextResponse.json({ error: 'random_mode_desktop_only' }, { status: 403 });
-  }
+  // Device gate (disabled): random mode used to be read-only on phones/tablets,
+  // so a random conversation could not be created from one. It is available on
+  // every device again, so the check is commented out. Kept for a re-enable:
+  //
+  // if (modeWriteRequiresComputer(resolvedMode) && !allowsRandomMode(req)) {
+  //   return NextResponse.json({ error: 'random_mode_desktop_only' }, { status: 403 });
+  // }
 
   const pipeline = redis.pipeline();
   pipeline.zadd('conversations:index', now, id);

@@ -56,11 +56,11 @@ https://github.com/jimchen2/llm.jimchen.me/raw/refs/heads/master/public/annoying
   - Copying Code Snippets: Do not generate the copy button dynamically many times or while the AI is streaming, generate it once hardcoded into the HTML
 - All messages are saved on the server with Redis and PSQL, there is only one user with one password authentication, message continues if user closes the browser tab, timeout 120s
 - Random mode (`/random`): no system prompt at all. Its conversations look and
-  behave like every other conversation on any device; on a phone or tablet the
-  chat is read-only (the history is visible, the composer and the message
-  actions are not). Its conversations, messages and sidebar entry never expire
-  in Redis. See [Random
-  mode](#random-mode-visible-everywhere-read-only-on-phones-no-redis-expiry).
+  behave like every other conversation on every device — phone, tablet or
+  computer, fully writable everywhere. Its conversations, messages and sidebar
+  entry never expire in Redis. The cursor/pointer device detection that used to
+  gate it is kept commented out in `lib/desktopGate.js` (see [Random
+  mode](#random-mode-available-everywhere-no-redis-expiry)).
 
 ### Themes
 
@@ -150,29 +150,27 @@ Every mode uses the same `API_KEY` and `DEFAULT_MODEL`; there are no per-mode
 keys or models. `GEMINI_API_KEY` and the legacy `DEFAULT_MODE_API_KEY` are still
 accepted as aliases of `API_KEY`.
 
-#### Random mode (visible everywhere, read-only on phones, no Redis expiry)
+#### Random mode (available everywhere, no Redis expiry)
 
-Random mode is a normal, always-visible mode. It is only **read-only on a
-phone or tablet**:
+Random mode is a normal, always-visible mode, **fully available on every
+device** — computer, phone or tablet:
 
 - Open Settings → Mode and choose **Random mode — no system prompt** on any
   device (the `4` key also selects it while Settings is open). To leave it,
   choose another mode from the same dropdown.
 - Its conversations are listed in the sidebar exactly like the others, on every
   device, and `/random` / `/random/chat/[id]` open normally instead of
-  redirecting. The whole history renders as usual.
-- On a phone or tablet — including a phone that requests the browser's
-  "desktop site" — the composer is disabled and Edit / Branch / Delete are
-  hidden, with a "read-only on this device" notice. Copy and branch navigation
-  keep working. `lib/desktopGate.js` requires a hover-capable, fine primary
-  pointer (`hover: hover and pointer: fine`), so a phone fails the check even
-  when its User-Agent pretends to be a desktop.
-- The API keeps the matching write check: `/api/chat` and `POST
-  /api/conversations` only accept `mode: "random"` when the request carries the
-  `x-random-mode-unlocked: 1` header (set by the client on a computer only) and
-  is not a mobile User-Agent. Reading (`GET /api/conversations`, `GET
-  /api/messages`) is never gated, and the saved mode (`/api/settings`) can be
-  random on any device. This is a UI gate, not a security boundary.
+  redirecting. The whole history renders as usual, and the composer, Edit /
+  Branch / Delete and Copy all work on a phone or tablet.
+- The old phone gate is **disabled, not deleted**: `lib/desktopGate.js` keeps
+  the original cursor detection (mobile User-Agent, `navigator.userAgentData`,
+  and the `hover: hover and pointer: fine` media query) commented out, and its
+  `isComputerDevice()` / `allowsRandomMode()` helpers now always report
+  "allowed". The matching server checks in `/api/chat` and `POST
+  /api/conversations` and the read-only notice in the chat UI are commented out
+  too, each marked `device gate (disabled)`. The client still sends the
+  `x-random-mode-unlocked` header so the gate can be switched back on without
+  touching the sending side.
 - Its conversations never expire in Redis: `conv:{id}`, `msgs:{id}` and the
   shared `conversations:index` are written without a TTL (and `PERSIST` clears
   any earlier one), while every other mode keeps `CACHE_TTL_SECONDS`. Should an

@@ -43,8 +43,9 @@ export async function POST(request) {
     const nextSettings = mergeSettingsUpdate(rawConfig, body);
 
     // The saved mode and theme are global user preferences across devices (one
-    // user). Random mode itself is read-only on a phone; that is enforced by
-    // the chat UI, not by the settings endpoint.
+    // user). Random mode is available on every device now, so saving it needs
+    // no device check (the old read-only-on-a-phone gate is disabled — see
+    // lib/desktopGate.js).
     //
     // Save general settings persistently (model, mode, theme — never system
     // prompts, which live in the environment).

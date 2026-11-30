@@ -5,23 +5,26 @@ import {
   getModeConfig,
   getModeMemory,
   getModeMaxMessages,
-  modeWriteRequiresComputer,
   modePersistsConversation,
 } from "@/lib/modes";
-import { allowsRandomMode } from "@/lib/desktopGate";
+// Device gate (disabled): random mode is available on every device now. The
+// import is kept so the read-only-on-a-computer check below can be restored.
+// import { allowsRandomMode } from "@/lib/desktopGate";
 
 export async function POST(req) {
   const { messages, userMsgId, botMsgId, parentId, conversationId, model, mode } = await req.json();
   const userMsg = messages.length > 0 ? messages[messages.length - 1] : null;
   const msgKey = `msgs:${conversationId}`;
 
-  // Random mode is read-only on a phone/tablet: the chat UI disables the
-  // composer and the editing actions there, and the server keeps this check so
-  // no random-mode turn can be written from such a device by accident. Reading
-  // random conversations is not gated anywhere.
-  if (modeWriteRequiresComputer(mode) && !allowsRandomMode(req)) {
-    return NextResponse.json({ error: "random_mode_desktop_only" }, { status: 403 });
-  }
+  // Device gate (disabled): random mode used to be read-only on a phone/tablet,
+  // with the UI disabling the composer and the editing actions there and this
+  // check refusing any random-mode turn written from such a device. Random mode
+  // is available everywhere again, so the check is commented out and the
+  // conversations stay writable from any device. Kept for a possible re-enable:
+  //
+  // if (modeWriteRequiresComputer(mode) && !allowsRandomMode(req)) {
+  //   return NextResponse.json({ error: "random_mode_desktop_only" }, { status: 403 });
+  // }
 
   // Enforce the short-conversation cap on the server as well as in the UI.
   // Count the ancestry before accepting another complete user/assistant turn.
