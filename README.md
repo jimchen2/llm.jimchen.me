@@ -49,11 +49,10 @@ https://github.com/jimchen2/llm.jimchen.me/raw/refs/heads/master/public/annoying
 
 - A separate file to call the LLM. Minimal and fast interface
 - User can set a default model, no default system instructions. User provides the API, but all the endpoints are in the backend, enter sends the message in the frontend, autofocus on page load, stream the message, no pictures for now, parse the output with `vscode/markdown-it-katex`
-- User can copy (purely on frontend), edit, branch, and delete any messages by user or bot, user can "retry" for every previous bot message, based on messages before that, user can copy the specific code snippets
+- User can copy (purely on frontend), edit, branch, and delete any messages by user or bot, user can copy the specific code snippets
   - Sticky header: the model name and the message actions stay pinned to the top of the chat pane while a long message scrolls past (the Telegram theme keeps only the sender line and moves the actions into a right-click / single-tap menu)
   - Delete: Delete means deleting only the one message and not deleting anything else
-  - Branch: Branch means duplicating the entire message so far and not having any more relationships
-  - Retry: Retrying means first deleting the message, before invoking the LLM again
+  - Branch: Branch means duplicating the entire message history so far into a new, independent conversation and not having any more relationships with the original
   - Copying Code Snippets: Do not generate the copy button dynamically many times or while the AI is streaming, generate it once hardcoded into the HTML
 - All messages are saved on the server with Redis and PSQL, there is only one user with one password authentication, message continues if user closes the browser tab, timeout 120s
 - Random mode (`/random`): no system prompt at all. Its conversations look and
@@ -103,10 +102,12 @@ caches it in a `theme` cookie for instant first paint:
     the mode's name sits under the title like a Telegram message preview. The
     contact-bar avatar repeats it for the open chat.
   - **Message actions are not pinned to the bubble.** Copy / Edit / Branch /
-    Retry / Delete (and the branch switcher) live in a popup menu, opened by
-    right-clicking a message on a computer or by a single tap on a phone or
-    tablet — the way Telegram itself works. Every other theme keeps the
-    visible action row unchanged.
+    Delete live in a popup menu, opened by right-clicking a message on a
+    computer or by a single tap on a phone or tablet — the way Telegram
+    itself works. There is no retry and no in-conversation sibling switcher
+    there: Branch opens a new conversation with a copy of the conversation so
+    far, so alternate replies never stack up inside one conversation. Every
+    other theme keeps the visible action row unchanged.
 
 ### Preview without any services
 

@@ -1994,49 +1994,6 @@ html[data-theme="telegram"] .tg-menu-sep {
   background: var(--tg-menu-separator);
 }
 
-/* Branch switcher for messages that have siblings. */
-html[data-theme="telegram"] .tg-menu-branch {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.375rem;
-  margin: 0 0.5rem 0.25rem;
-  padding: 0.125rem 0.25rem 0.5rem;
-  border-bottom: 1px solid var(--tg-menu-separator);
-}
-
-html[data-theme="telegram"] .tg-menu-step {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  padding: 0;
-  color: var(--tg-primary);
-  background: transparent;
-  border: 0;
-  border-radius: 50%;
-  font-size: 1rem;
-  line-height: 1;
-  cursor: pointer;
-  transition: background-color 0.12s ease;
-}
-
-html[data-theme="telegram"] .tg-menu-step:hover:not(:disabled) {
-  background: var(--tg-primary-tint);
-}
-
-html[data-theme="telegram"] .tg-menu-step:disabled {
-  color: var(--tg-text-placeholder);
-  cursor: default;
-}
-
-html[data-theme="telegram"] .tg-menu-branch-count {
-  color: var(--tg-text-secondary);
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-
 /* "Copied" toast: Web A's gray pill above the composer. */
 html[data-theme="telegram"] .tg-toast {
   position: fixed;
@@ -2121,8 +2078,7 @@ html[data-theme="telegram"] .chat-sidebar .flex-grow-1::-webkit-scrollbar-thumb:
   html[data-theme="telegram"] .chat-new-chat.btn,
   html[data-theme="telegram"] .modal .form-control,
   html[data-theme="telegram"] .modal .form-select,
-  html[data-theme="telegram"] .tg-menu-item,
-  html[data-theme="telegram"] .tg-menu-step {
+  html[data-theme="telegram"] .tg-menu-item {
     transition: none;
   }
 

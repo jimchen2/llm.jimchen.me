@@ -80,7 +80,7 @@ test('default and grammar modes retain full history', () => {
       { role: 'assistant', content: 'Hello, Sam!' },
       { role: 'user', content: 'What is my name?' },
     ]);
-    // Branch/retry ancestry is still limited to the selected path.
+    // Branch ancestry is still limited to the selected path.
     assert.deepEqual(getModeMessages(mode, messages, 'otherBranch'), [
       { role: 'user', content: 'My name is Sam.' },
       { role: 'user', content: 'Unrelated branch' },
