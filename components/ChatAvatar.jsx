@@ -4,7 +4,7 @@
 // what kind of conversation a chat is: each mode gets its own Telegram avatar
 // color and glyph, so a row is recognisable at a glance without reading it.
 //
-//   default   -> { }        the technical / research assistant
+//   default   -> { }        the coding assistant
 //   grammar   -> pencil     Russian mode, which marks up the grammar
 //   practical -> bolt       short conversation mode, quick exchanges
 //   random    -> sparkle    no system prompt, anything goes
