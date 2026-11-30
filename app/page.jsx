@@ -109,6 +109,15 @@ export default function App({ routeMode = "default" }) {
   const [hasMoreConv, setHasMoreConv] = useState(true);
   const [isLoadingConv, setIsLoadingConv] = useState(false);
 
+  // The archive (Telegram-style): conversations the user put away by hand, and
+  // conversations that went idle for more than a day and were archived
+  // automatically.
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [archivedConversations, setArchivedConversations] = useState([]);
+  const [archivedCount, setArchivedCount] = useState(0);
+  const [hasMoreArchived, setHasMoreArchived] = useState(false);
+  const [isLoadingArchived, setIsLoadingArchived] = useState(false);
+
   const isInitializedRef = useRef(false);
 
   // A mode-specific route already tells us which copy to show; on the default
@@ -125,8 +134,12 @@ export default function App({ routeMode = "default" }) {
   const modePrefix = (mode) => mode === "default" ? "" : mode === "grammar" ? "/russian" : `/${mode}`;
   const homePath = modePrefix(routeMode) || "/";
   const pageMode = routeMode === "default" ? settings.mode : routeMode;
-  const getConversationMode = (id) =>
-    conversations.find((conversation) => conversation.id === id)?.mode || pageMode;
+  // An archived conversation is not in the chat list any more, but it can
+  // still be open — so both lists are searched for it.
+  const findConversation = (id) =>
+    conversations.find((conversation) => conversation.id === id) ||
+    archivedConversations.find((conversation) => conversation.id === id);
+  const getConversationMode = (id) => findConversation(id)?.mode || pageMode;
   const chatPath = (id, mode = pageMode) =>
     `${modePrefix(mode)}/chat/${id}`;
 
@@ -237,6 +250,9 @@ export default function App({ routeMode = "default" }) {
 
   const initializeApp = async (token) => {
     loadConversations(token, 0);
+    // The archive folder in the sidebar shows how many conversations are in
+    // it, so the count is fetched up front.
+    loadArchivedCount(token);
 
     const pathname = window.location.pathname;
     const params = new URLSearchParams(window.location.search);
@@ -361,6 +377,99 @@ export default function App({ routeMode = "default" }) {
       .finally(() => setIsLoadingConv(false));
   };
 
+  // The archived conversations. The endpoint also reports how many there are
+  // in total, which the sidebar shows as a badge on the archive folder.
+  const loadArchivedConversations = (dbToken, offset = 0) => {
+    setIsLoadingArchived(true);
+    fetch(`/api/archive?offset=${offset}&limit=10`, { headers: { "x-db-token": dbToken } })
+      .then(async (r) => {
+        if (!r.ok) {
+          throw new Error(`Failed to load archived conversations (${r.status})`);
+        }
+        return r.json();
+      })
+      .then((data) => {
+        const rows = Array.isArray(data?.items) ? data.items.filter((c) => c && c.id) : [];
+        if (typeof data?.count === "number") setArchivedCount(data.count);
+        if (offset === 0) {
+          setArchivedConversations(rows);
+        } else {
+          setArchivedConversations((prev) => [...prev, ...rows]);
+        }
+        setHasMoreArchived(rows.length === 10);
+      })
+      .catch((err) => {
+        console.error(err);
+        if (offset === 0) setHasMoreArchived(false);
+      })
+      .finally(() => setIsLoadingArchived(false));
+  };
+
+  // Just the number of archived conversations, for the badge on the archive
+  // folder. No rows are hydrated for this.
+  const loadArchivedCount = (dbToken) => {
+    fetch(`/api/archive?limit=0`, { headers: { "x-db-token": dbToken } })
+      .then(async (r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && typeof data.count === "number") setArchivedCount(data.count);
+      })
+      .catch(() => {
+        // The badge is a nicety — ignore a failed count.
+      });
+  };
+
+  const handleOpenArchive = () => {
+    setArchiveOpen(true);
+    loadArchivedConversations(settings.dbToken, 0);
+  };
+
+  const handleCloseArchive = () => {
+    setArchiveOpen(false);
+  };
+
+  // Move a conversation into the archive (or take it out again). The server
+  // keeps the truth; the lists are updated here so the UI reacts at once.
+  const handleArchiveConversation = async (id, archived) => {
+    if (!settings.dbToken) return;
+    const source = findConversation(id);
+    try {
+      const res = await fetch("/api/archive", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-db-token": settings.dbToken,
+        },
+        body: JSON.stringify({ id, archived }),
+      });
+      if (!res.ok) throw new Error(`Failed to archive conversation (${res.status})`);
+
+      if (archived) {
+        setConversations((prev) => prev.filter((c) => c.id !== id));
+        setArchivedConversations((prev) => {
+          const row = prev.find((c) => c.id === id) ||
+            (source ? { ...source, archived: true } : null);
+          if (!row) return prev;
+          return [{ ...row, archived: true }, ...prev.filter((c) => c.id !== id)];
+        });
+        setArchivedCount((prev) => prev + 1);
+      } else {
+        setArchivedConversations((prev) => prev.filter((c) => c.id !== id));
+        setConversations((prev) => {
+          const row = prev.find((c) => c.id === id) ||
+            (source ? { ...source, archived: false } : null);
+          if (!row) return prev;
+          return [{ ...row, archived: false }, ...prev.filter((c) => c.id !== id)];
+        });
+        setArchivedCount((prev) => Math.max(0, prev - 1));
+      }
+    } catch (err) {
+      console.error(err);
+      // Fall back to the server's list so the UI matches the truth again.
+      loadArchivedConversations(settings.dbToken, 0);
+      loadConversations(settings.dbToken, 0);
+    }
+  };
+
   const loadMessages = (dbToken, convId) => {
     fetch(`/api/messages?conversationId=${convId}`, { headers: { "x-db-token": dbToken } })
       .then(async (r) => {
@@ -432,6 +541,7 @@ export default function App({ routeMode = "default" }) {
       body: JSON.stringify({ id }),
     });
     setConversations((prev) => prev.filter((c) => c.id !== id));
+    setArchivedConversations((prev) => prev.filter((c) => c.id !== id));
     if (activeConversation === id) handleNewChat();
   };
 
@@ -764,6 +874,13 @@ export default function App({ routeMode = "default" }) {
         ) : (
         <Sidebar
           conversations={conversations}
+          archivedConversations={archivedConversations}
+          archiveOpen={archiveOpen}
+          onOpenArchive={handleOpenArchive}
+          onCloseArchive={handleCloseArchive}
+          onArchiveConversation={(id) => handleArchiveConversation(id, true)}
+          onUnarchiveConversation={(id) => handleArchiveConversation(id, false)}
+          archivedCount={archivedCount}
           activeConversation={activeConversation}
           handleNewChat={handleNewChat}
           loadMessages={loadMessages}
@@ -773,6 +890,9 @@ export default function App({ routeMode = "default" }) {
           loadMore={() => loadConversations(settings.dbToken, conversations.length)}
           hasMore={hasMoreConv}
           isLoading={isLoadingConv}
+          loadMoreArchived={() => loadArchivedConversations(settings.dbToken, archivedConversations.length)}
+          archivedHasMore={hasMoreArchived}
+          isLoadingArchived={isLoadingArchived}
           onCollapse={() => setSidebarCollapsed(true)}
         />
         )}
@@ -791,6 +911,13 @@ export default function App({ routeMode = "default" }) {
         <Offcanvas.Body className="p-0">
           <Sidebar
             conversations={conversations}
+            archivedConversations={archivedConversations}
+            archiveOpen={archiveOpen}
+            onOpenArchive={handleOpenArchive}
+            onCloseArchive={handleCloseArchive}
+            onArchiveConversation={(id) => handleArchiveConversation(id, true)}
+            onUnarchiveConversation={(id) => handleArchiveConversation(id, false)}
+            archivedCount={archivedCount}
             activeConversation={activeConversation}
             handleNewChat={handleNewChat}
             loadMessages={loadMessages}
@@ -800,6 +927,9 @@ export default function App({ routeMode = "default" }) {
             loadMore={() => loadConversations(settings.dbToken, conversations.length)}
             hasMore={hasMoreConv}
             isLoading={isLoadingConv}
+            loadMoreArchived={() => loadArchivedConversations(settings.dbToken, archivedConversations.length)}
+            archivedHasMore={hasMoreArchived}
+            isLoadingArchived={isLoadingArchived}
           />
         </Offcanvas.Body>
       </Offcanvas>

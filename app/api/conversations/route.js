@@ -1,11 +1,18 @@
 import { NextResponse } from 'next/server';
-import { redis, CACHE_TTL_SECONDS } from '@/lib/redis';
+import { redis } from '@/lib/redis';
 import {
   DEFAULT_MODE,
   normalizeMode,
   modeWriteRequiresComputer,
   modePersistsConversation,
 } from '@/lib/modes';
+import {
+  ARCHIVE_INDEX_KEY,
+  CONVERSATION_INDEX_KEY,
+  getConversationTtlSeconds,
+  isArchived,
+  sweepAutoArchive,
+} from '@/lib/archive';
 import { allowsRandomMode } from '@/lib/desktopGate';
 import { isTestMode } from '@/lib/testMode';
 import { ensureTestSeed } from '@/lib/testSeed';
@@ -18,12 +25,17 @@ export async function GET(req) {
   // In test mode, make sure the sample conversations exist before listing them.
   if (isTestMode()) await ensureTestSeed();
 
+  // Conversations that have been idle for more than a day are moved into the
+  // archive before the list is built, so the chat list only shows what is
+  // still current. Archived conversations are listed by /api/archive.
+  await sweepAutoArchive(redis);
+
   // "conversations:index" is a sorted set of conversation IDs (newest first).
   // Each conversation's data lives in `conv:{id}` with its own TTL, while the
   // index TTL is refreshed by *any* cache-like chat activity — so the index can
   // contain IDs whose hash has already expired. Hydrate every ID and drop the
   // stale ones so the frontend never receives phantom conversations.
-  const indexedIds = await redis.zrevrange('conversations:index', 0, -1);
+  const indexedIds = await redis.zrevrange(CONVERSATION_INDEX_KEY, 0, -1);
 
   // Random-mode conversations are stored without a TTL, and their writes also
   // persist the shared index. This recovery path covers two cases anyway: an
@@ -44,6 +56,7 @@ export async function GET(req) {
   const rows = [];
   const staleIds = [];
   const recovered = []; // orphaned conversations re-added to the index
+  const archivedOrphans = []; // orphaned archived conversations
   let skip = offset;
   const CHUNK_SIZE = 50; // hydrate in chunks so we don't build one giant pipeline
 
@@ -60,6 +73,17 @@ export async function GET(req) {
       // An expired (or missing) hash returns {} — its ID lingers in the index.
       if (!data || !data.id) {
         staleIds.push(chunkIds[j]);
+        continue;
+      }
+
+      // Archived conversations live in the archive, not in the chat list.
+      if (isArchived(data)) {
+        if (orphanSet.has(chunkIds[j])) {
+          archivedOrphans.push({
+            id: chunkIds[j],
+            archivedAt: Number(data.archived_at) || Date.now(),
+          });
+        }
         continue;
       }
 
@@ -86,7 +110,7 @@ export async function GET(req) {
   // conversations have no TTL and are never collected here.
   if (staleIds.length > 0) {
     const pipeline = redis.pipeline();
-    pipeline.zrem('conversations:index', ...staleIds);
+    pipeline.zrem(CONVERSATION_INDEX_KEY, ...staleIds);
     staleIds.forEach((id) => pipeline.del(`msgs:${id}`));
     await pipeline.exec();
   }
@@ -99,13 +123,24 @@ export async function GET(req) {
   if (recovered.length > 0) {
     const pipeline = redis.pipeline();
     recovered.forEach(({ id, createdAt, mode }) => {
-      pipeline.zadd('conversations:index', createdAt, id);
+      pipeline.zadd(CONVERSATION_INDEX_KEY, createdAt, id);
       if (modePersistsConversation(mode)) {
         pipeline.persist(`conv:${id}`);
         pipeline.persist(`msgs:${id}`);
       }
     });
-    pipeline.persist('conversations:index');
+    pipeline.persist(CONVERSATION_INDEX_KEY);
+    await pipeline.exec();
+  }
+
+  // Archived conversations that lost their archive index entry are put back
+  // into it, so they keep showing up under "Archived Chats".
+  if (archivedOrphans.length > 0) {
+    const pipeline = redis.pipeline();
+    archivedOrphans.forEach(({ id, archivedAt }) => {
+      pipeline.zadd(ARCHIVE_INDEX_KEY, archivedAt, id);
+    });
+    pipeline.persist(ARCHIVE_INDEX_KEY);
     await pipeline.exec();
   }
 
@@ -128,8 +163,16 @@ export async function POST(req) {
   }
 
   const pipeline = redis.pipeline();
-  pipeline.zadd('conversations:index', now, id);
-  pipeline.hset(`conv:${id}`, { id, title: title || 'New Conversation', created_at: now, mode: resolvedMode });
+  pipeline.zadd(CONVERSATION_INDEX_KEY, now, id);
+  pipeline.hset(`conv:${id}`, {
+    id,
+    title: title || 'New Conversation',
+    created_at: now,
+    // `updated_at` tracks the last activity in the conversation. It is what
+    // the automatic one-day archive rule looks at.
+    updated_at: now,
+    mode: resolvedMode,
+  });
 
   // Expiration: most conversations are cache-like and expire after
   // CACHE_TTL_SECONDS. Random-mode conversations never expire — PERSIST also
@@ -138,10 +181,11 @@ export async function POST(req) {
   // stay forever too; stale IDs from expired conversations are pruned by GET.
   if (modePersistsConversation(resolvedMode)) {
     pipeline.persist(`conv:${id}`);
-    pipeline.persist('conversations:index');
+    pipeline.persist(CONVERSATION_INDEX_KEY);
   } else {
-    pipeline.expire(`conv:${id}`, CACHE_TTL_SECONDS);
-    pipeline.expire('conversations:index', CACHE_TTL_SECONDS);
+    const ttl = getConversationTtlSeconds();
+    pipeline.expire(`conv:${id}`, ttl);
+    pipeline.expire(CONVERSATION_INDEX_KEY, ttl);
   }
 
   await pipeline.exec();
@@ -152,7 +196,8 @@ export async function DELETE(req) {
   const { id } = await req.json();
   
   const pipeline = redis.pipeline();
-  pipeline.zrem('conversations:index', id);
+  pipeline.zrem(CONVERSATION_INDEX_KEY, id);
+  pipeline.zrem(ARCHIVE_INDEX_KEY, id);
   pipeline.del(`conv:${id}`);
   pipeline.del(`msgs:${id}`);
   await pipeline.exec();

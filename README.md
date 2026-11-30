@@ -61,6 +61,31 @@ https://github.com/jimchen2/llm.jimchen.me/raw/refs/heads/master/public/annoying
   messages and sidebar entry never expire in Redis. See [Random
   mode](#random-mode-available-on-every-device-no-redis-expiry).
 
+### Archive
+
+The chat list carries an **Archived Chats** folder, the way Telegram keeps one:
+
+- **Archive a chat by hand.** Right-click a chat row (or long-press it on a
+  phone) and choose **Archive**, or use the archive button on the row. The
+  chat leaves the chat list and turns up under the folder; the badge on the
+  folder counts the archived chats. **Unarchive** (same menu, same button)
+  puts it back.
+- **Automatic archive.** A chat that has not been used for **more than a day**
+  is moved into the archive the next time the chat list is read
+  (`ARCHIVE_AUTO_AFTER_HOURS`, 24 hours by default). The chat list therefore
+  only holds what is current, and everything older than a day waits in the
+  archive.
+- Archived chats are kept in Redis **without an expiry** — the archive is a
+  durable place, not the cache window. Unarchiving gives the chat its normal
+  cache expiry back and restarts the one-day rule, so it stays in the chat
+  list for another day.
+- A chat is cached for twice the archive window (two days by default), so it
+  is still around when it is time to archive it. Raise `CACHE_TTL_SECONDS` to
+  keep chats longer before they are archived.
+- Endpoints: `GET /api/archive` lists the archived chats (with their total
+  count), `POST /api/archive` with `{ id, archived }` archives or unarchives
+  one. `GET /api/conversations` keeps returning the chat list only.
+
 ### Themes
 
 Settings → Theme switches the appearance, saves the choice on the server
@@ -128,6 +153,7 @@ For the full setup, copy `.env.example` to `.env` and fill in:
 | --- | --- |
 | `REDIS_URL` | Redis connection string used for message/stream storage |
 | `APP_PASSWORD` | The single app password, sent as `x-db-token` |
+| `ARCHIVE_AUTO_AFTER_HOURS` | How long a conversation may sit idle before it is archived automatically (default `24`, one day) |
 | `TEST_MODE` | Set to `true` to skip the password and load a few sample conversations (see `lib/testConversations.js`). No Redis and no API key are needed: data lives in memory (`lib/memoryStore.js`) and replies are canned. Off by default; do not enable it on a public deployment |
 | `API_KEY` | Gemini API key — one key for **all** modes |
 | `DEFAULT_MODEL` | Model used by **all** modes |

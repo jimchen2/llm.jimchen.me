@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
-import { redis, CACHE_TTL_SECONDS } from '@/lib/redis';
+import { redis } from '@/lib/redis';
 import { modePersistsConversation } from '@/lib/modes';
+import { getConversationTtlSeconds, isArchived } from '@/lib/archive';
 
 export async function GET(req) {
   const conversationId = req.nextUrl.searchParams.get('conversationId');
@@ -94,12 +95,17 @@ export async function POST(req) {
     // hash and the shared index are persisted too, so a random conversation is
     // never left with a partially expiring state.
     const conversation = await redis.hgetall(`conv:${convId}`);
-    if (modePersistsConversation(conversation && conversation.mode)) {
+    // Random-mode conversations and archived conversations are kept forever;
+    // everything else follows the normal cache expiry.
+    if (
+      modePersistsConversation(conversation && conversation.mode) ||
+      isArchived(conversation)
+    ) {
       pipeline.persist(key);
       pipeline.persist(`conv:${convId}`);
       pipeline.persist('conversations:index');
     } else {
-      pipeline.expire(key, CACHE_TTL_SECONDS);
+      pipeline.expire(key, getConversationTtlSeconds());
     }
     await pipeline.exec();
   }

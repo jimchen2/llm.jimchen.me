@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { redis, CACHE_TTL_SECONDS } from "@/lib/redis";
+import { redis } from "@/lib/redis";
 import { callLLM } from "@/lib/llm";
 import {
   getModeConfig,
@@ -9,6 +9,7 @@ import {
   modePersistsConversation,
 } from "@/lib/modes";
 import { allowsRandomMode } from "@/lib/desktopGate";
+import { getConversationTtlSeconds, isArchived } from "@/lib/archive";
 
 export async function POST(req) {
   const { messages, userMsgId, botMsgId, parentId, conversationId, model, mode } = await req.json();
@@ -50,6 +51,15 @@ export async function POST(req) {
 
   const { systemPrompt } = getModeConfig(mode);
 
+  // The stored conversation decides how long the data is kept: random-mode
+  // conversations and archived conversations are never expired, everything
+  // else follows the normal cache expiry.
+  const conversation = await redis.hgetall(`conv:${conversationId}`);
+  const keepsForever =
+    modePersistsConversation(mode) ||
+    modePersistsConversation(conversation && conversation.mode) ||
+    isArchived(conversation);
+
   const pipeline = redis.pipeline();
 
   // Save User Message
@@ -70,18 +80,28 @@ export async function POST(req) {
 
   // Random-mode conversations are kept in Redis forever: no TTL on the messages,
   // the conversation hash, or the shared conversation index (PERSIST also
-  // clears a TTL set earlier). Every other mode keeps the normal cache expiry.
-  if (modePersistsConversation(mode)) {
+  // clears a TTL set earlier). Archived conversations are kept too — the
+  // archive is meant to outlive the cache window. Every other mode keeps the
+  // normal cache expiry.
+  if (keepsForever) {
     pipeline.persist(msgKey);
     pipeline.persist(`conv:${conversationId}`);
     pipeline.persist('conversations:index');
   } else {
-    pipeline.expire(msgKey, CACHE_TTL_SECONDS);
-    pipeline.expire(`conv:${conversationId}`, CACHE_TTL_SECONDS);
+    const ttl = getConversationTtlSeconds();
+    pipeline.expire(msgKey, ttl);
+    pipeline.expire(`conv:${conversationId}`, ttl);
     // Extend the shared index expiration for cache-like modes. (The index is
     // kept forever once any random-mode conversation is stored in it; stale IDs
     // from expired conversations are pruned by GET /api/conversations.)
-    pipeline.expire('conversations:index', CACHE_TTL_SECONDS);
+    pipeline.expire('conversations:index', ttl);
+  }
+
+  // Remember when the conversation was last used: the automatic one-day
+  // archive rule looks at this timestamp. Only an existing conversation is
+  // touched, so a stale client cannot leave an empty hash behind.
+  if (conversation && conversation.id) {
+    pipeline.hset(`conv:${conversationId}`, 'updated_at', Date.now());
   }
 
   await pipeline.exec();
