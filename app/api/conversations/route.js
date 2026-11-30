@@ -19,6 +19,20 @@ import { ensureTestSeed } from '@/lib/testSeed';
 
 export async function GET(req) {
   const url = new URL(req.url);
+
+  // One conversation by ID: `GET /api/conversations?id={id}`. The chat page
+  // asks for the row of a chat that the list does not hold — an archived one
+  // opened from /archive — so it still knows which mode the conversation
+  // belongs to. Archived or not, the row is returned as it is stored.
+  const singleId = url.searchParams.get('id');
+  if (singleId) {
+    const data = await redis.hgetall(`conv:${singleId}`);
+    if (!data || !data.id) {
+      return NextResponse.json({ error: 'conversation_not_found' }, { status: 404 });
+    }
+    return NextResponse.json({ ...data, mode: normalizeMode(data.mode) });
+  }
+
   const offset = parseInt(url.searchParams.get('offset') || '0', 10);
   const limit = parseInt(url.searchParams.get('limit') || '10', 10);
 

@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  getModeChatPath,
   getModeConfig,
+  getModeHomePath,
   getModeLabel,
   getModeMemory,
   getModeMaxMessages,
+  getModeRoutePrefix,
   getModeMessages,
   modeIsReadOnlyOnDevice,
   modePersistsConversation,
@@ -120,4 +123,25 @@ test('every mode has a display label, unknown modes fall back to default', () =>
   assert.equal(getModeLabel('random'), 'Random mode');
   assert.equal(getModeLabel(undefined), 'Coding mode');
   assert.equal(getModeLabel('nonsense'), 'Coding mode');
+});
+
+// Each mode lives on its own route, and the archive page opens a chat on the
+// route of the mode it belongs to, so the prefixes have to be derived in one
+// place instead of being spelled out per page.
+test('modes map to their own routes', () => {
+  assert.equal(getModeRoutePrefix('default'), '');
+  assert.equal(getModeRoutePrefix('grammar'), '/russian');
+  assert.equal(getModeRoutePrefix('practical'), '/practical');
+  assert.equal(getModeRoutePrefix('random'), '/random');
+  // An unknown mode is the default one, so it lands on the root route.
+  assert.equal(getModeRoutePrefix('nonsense'), '');
+
+  assert.equal(getModeHomePath('default'), '/');
+  assert.equal(getModeHomePath('grammar'), '/russian');
+  assert.equal(getModeHomePath('random'), '/random');
+
+  assert.equal(getModeChatPath('default', 'abc'), '/chat/abc');
+  assert.equal(getModeChatPath('grammar', 'abc'), '/russian/chat/abc');
+  assert.equal(getModeChatPath('practical', 'abc'), '/practical/chat/abc');
+  assert.equal(getModeChatPath('random', 'abc'), '/random/chat/abc');
 });

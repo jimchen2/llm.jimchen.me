@@ -63,13 +63,19 @@ https://github.com/jimchen2/llm.jimchen.me/raw/refs/heads/master/public/annoying
 
 ### Archive
 
-The chat list carries an **Archived Chats** folder, the way Telegram keeps one:
+Archived chats are **hidden**: the chat list has no archive folder and no
+badge, and nothing in the chat UI shows what is archived. They live on a page
+of their own, **`/archive`** (`app/archive/page.jsx`), which is reached from
+**Settings → Archived chats** (or by typing the address):
 
 - **Archive a chat by hand.** Right-click a chat row (or long-press it on a
   phone) and choose **Archive**, or use the archive button on the row. The
-  chat leaves the chat list and turns up under the folder; the badge on the
-  folder counts the archived chats. **Unarchive** (same menu, same button)
-  puts it back.
+  chat leaves the chat list right away and waits on `/archive`.
+- **On `/archive`.** Each row says what kind of chat it is and how long it has
+  been archived ("Archived 3 days ago"). Clicking a row opens the chat on the
+  route of its own mode; **Unarchive** puts it back into the chat list;
+  **Delete** removes it for good. Right-click / long-press a row for the same
+  actions in a popup menu, and the back arrow returns to the chats.
 - **Automatic archive.** A chat that has not been used for **more than a day**
   is moved into the archive the next time the chat list is read
   (`ARCHIVE_AUTO_AFTER_HOURS`, 24 hours by default). The chat list therefore
@@ -170,6 +176,9 @@ their system prompt. All of them keep the full conversation history.
   conversation (`PRACTICAL_MODE_SYSTEM_PROMPT`).
 - `/random` — random mode: **no system prompt at all**, the conversation is sent
   exactly as typed. `RANDOM_MODE_SYSTEM_PROMPT` is intentionally ignored.
+- `/archive` — the hidden archive: every chat that was archived by hand or
+  swept in after a day of no activity. Not linked from the chat list, only
+  from Settings → Archived chats.
 
 Every mode uses the same `API_KEY` and `DEFAULT_MODEL`; there are no per-mode
 keys or models. `GEMINI_API_KEY` and the legacy `DEFAULT_MODE_API_KEY` are still

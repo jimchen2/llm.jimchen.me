@@ -16,8 +16,13 @@ const {
   setConversationArchived,
   sweepAutoArchive,
 } = await import('../lib/archive.js');
-const { getAutoArchiveAfterMs, getConversationTtlSeconds, isArchived, isAutoArchiveDue } =
-  await import('../lib/archiveState.js');
+const {
+  formatArchivedAt,
+  getAutoArchiveAfterMs,
+  getConversationTtlSeconds,
+  isArchived,
+  isAutoArchiveDue,
+} = await import('../lib/archiveState.js');
 
 const HOUR = 60 * 60 * 1000;
 
@@ -139,6 +144,29 @@ test('the archive count matches the archive index', async () => {
   await redis.del('conv:counted', 'msgs:counted');
   await redis.zrem(CONVERSATION_INDEX_KEY, 'counted');
   await redis.zrem(ARCHIVE_INDEX_KEY, 'counted');
+});
+
+// The /archive page says how long a chat has been sitting in the archive.
+test('the archive page phrases how long ago a chat was archived', () => {
+  const now = Date.parse('2026-03-10T12:00:00Z');
+  const ago = (ms) => now - ms;
+
+  assert.equal(formatArchivedAt(ago(20 * 1000), { now }), 'just now');
+  assert.equal(formatArchivedAt(ago(60 * 1000), { now }), '1 minute ago');
+  assert.equal(formatArchivedAt(ago(5 * 60 * 1000), { now }), '5 minutes ago');
+  assert.equal(formatArchivedAt(ago(HOUR), { now }), '1 hour ago');
+  assert.equal(formatArchivedAt(ago(3 * HOUR), { now }), '3 hours ago');
+  assert.equal(formatArchivedAt(ago(24 * HOUR), { now }), '1 day ago');
+  assert.equal(formatArchivedAt(ago(3 * 24 * HOUR), { now }), '3 days ago');
+
+  // Past a week the date is clearer than a growing number of days.
+  const overAWeek = formatArchivedAt(ago(10 * 24 * HOUR), { now });
+  assert.ok(overAWeek.length > 0);
+  assert.equal(overAWeek.includes('ago'), false);
+
+  // No usable timestamp: the row leaves the line out.
+  assert.equal(formatArchivedAt(undefined, { now }), '');
+  assert.equal(formatArchivedAt(0, { now }), '');
 });
 
 test('the automatic window is one day by default', () => {

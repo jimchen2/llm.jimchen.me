@@ -270,51 +270,27 @@ p:has(.katex-display) {
 }
 
 /* ==================================================== */
-/* ARCHIVE (Telegram-style chat archive)                */
+/* ARCHIVE (the hidden /archive page)                   */
 /* ==================================================== */
+/* Archived chats are kept out of sight: the chat list has no archive folder
+   and no badge, and the archived conversations live on /archive instead —
+   opened from Settings → Archived chats. The pane borrows the chat list's own
+   classes (.chat-sidebar, .chat-row), so every theme already styles the rows;
+   only the shell around them and the extra row line are new. */
 
-/* The archive folder above the chat list. */
-.chat-archive-entry {
-  background: transparent;
-  color: inherit;
-  padding: 0.5rem 0.75rem;
-  font-size: 0.95rem;
-  cursor: pointer;
+/* The page is a quiet field with the archive pane standing in the middle of
+   it, the width of a chat list. */
+.archive-page {
+  background: #e9ecef;
 }
 
-.chat-archive-entry:hover,
-.chat-archive-entry:focus-visible {
-  background: rgba(255, 255, 255, 0.08);
+.archive-pane {
+  width: 100%;
+  max-width: 32rem;
 }
 
-.chat-archive-entry-icon {
-  display: inline-flex;
-  align-items: center;
-}
-
-.chat-archive-entry-icon svg {
-  width: 1.1rem;
-  height: 1.1rem;
-  fill: currentColor;
-  opacity: 0.75;
-}
-
-.chat-archive-entry-label {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.chat-archive-count {
-  padding: 0.1rem 0.5rem;
-  color: inherit;
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 999px;
-  font-size: 0.75rem;
-  line-height: 1.4;
-}
-
-/* The archive header: a back arrow and the name of the folder. */
+/* The archive header: a back arrow to the chats, the name of the page and how
+   many chats are inside. */
 .chat-archive-bar {
   border-bottom: 1px solid rgba(255, 255, 255, 0.15);
 }
@@ -328,6 +304,62 @@ p:has(.katex-display) {
 
 .chat-archive-title {
   font-weight: 600;
+}
+
+/* How many chats are archived, as a pill on the right of the header. */
+.chat-archive-count {
+  padding: 0.1rem 0.5rem;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+/* One line under the header: what this page is and how chats get here. */
+.archive-hint {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+/* The row's second line: what kind of chat it is and how long it has been
+   archived. Unlike the Telegram-only mode label on a chat-list row, this one
+   is shown in every theme. */
+.archive-row-meta {
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.archive-empty {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+/* Settings → Archived chats: the only way into the page. */
+.settings-archive-button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.settings-archive-icon {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: 0 0 auto;
+  fill: currentColor;
+}
+
+.settings-archive-label {
+  flex-grow: 1;
+  text-align: left;
+}
+
+.settings-archive-arrow {
+  opacity: 0.6;
 }
 
 /* The per-row action icons (archive / unarchive). */
