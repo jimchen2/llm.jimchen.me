@@ -50,12 +50,6 @@ const MENU_ICONS = {
       <path d="M18 9a9 9 0 0 1-9 9" />
     </>
   ),
-  retry: (
-    <>
-      <polyline points="23 4 23 10 17 10" />
-      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-    </>
-  ),
   delete: (
     <>
       <polyline points="3 6 5 6 21 6" />
@@ -78,12 +72,12 @@ function MenuIcon({ name }) {
 // block, typing in the edit box. Tapping those must not pop the message menu.
 const INTERACTIVE_SELECTOR = 'a, button, input, textarea, select, label, option, summary';
 
-export default function MessageNode({ 
-  msg, siblings, index, switchBranch, handleCopy, 
-  handleBranch, handleRetry, deleteMessage, modelName,
+export default function MessageNode({
+  msg, siblings, index, switchBranch, handleCopy,
+  handleBranch, deleteMessage, modelName,
   // Read-only turns (random mode opened on a phone/tablet): the message is
   // still shown in full, but the actions that change the conversation — Edit,
-  // Branch, Retry and Delete — are hidden. Copy and branch navigation still work.
+  // Branch and Delete — are hidden. Copy still works.
   readOnly = false,
 }) {
   const [isEditing, setIsEditing] = useState(false);
@@ -92,7 +86,10 @@ export default function MessageNode({
   // The Telegram theme drops the action row from the top of every message and
   // opens those actions from a context menu instead — right-click on a
   // computer, a single tap on a phone or tablet. Every other appearance keeps
-  // the original visible buttons, untouched.
+  // the original visible buttons, untouched. The menu deliberately has no
+  // Retry and no in-conversation sibling switcher: a reply is regenerated in a
+  // separate branch (a new conversation that copies the history) rather than
+  // stacking competing replies inside one conversation.
   const theme = useActiveTheme();
   const isTelegram = theme === 'telegram';
   // A computer right-clicks; a phone or tablet has no right button, so a
@@ -191,8 +188,8 @@ export default function MessageNode({
       })
     : '';
 
-  // Branch navigation, shared by the visible header arrows (other themes) and
-  // the Telegram context menu.
+  // Branch navigation for the visible header arrows (any theme other than
+  // Telegram, which keeps branch navigation out of its menu on purpose).
   const branchNavigation = siblings.length > 1 && (
     <ButtonGroup size="sm">
       <Button variant="outline-secondary" disabled={index === 0} onClick={() => switchBranch(siblings[index - 1].id)}>&#8592;</Button>
@@ -270,30 +267,6 @@ export default function MessageNode({
       {/* Telegram-style message actions: same work, no permanent action row. */}
       {isTelegram && menu && (
         <MessageMenu anchor={menu} onClose={closeMenu}>
-          {siblings.length > 1 && (
-            <div className="tg-menu-branch">
-              <button
-                type="button"
-                className="tg-menu-step"
-                aria-label="Previous branch"
-                disabled={index === 0}
-                onClick={() => { closeMenu(); switchBranch(siblings[index - 1].id); }}
-              >
-                &#8592;
-              </button>
-              <span className="tg-menu-branch-count">{index + 1} / {siblings.length}</span>
-              <button
-                type="button"
-                className="tg-menu-step"
-                aria-label="Next branch"
-                disabled={index === siblings.length - 1}
-                onClick={() => { closeMenu(); switchBranch(siblings[index + 1].id); }}
-              >
-                &#8594;
-              </button>
-            </div>
-          )}
-
           <button
             type="button"
             role="menuitem"
@@ -325,18 +298,6 @@ export default function MessageNode({
             >
               <MenuIcon name="branch" />
               Branch
-            </button>
-          )}
-
-          {!readOnly && !isUser && (
-            <button
-              type="button"
-              role="menuitem"
-              className="tg-menu-item"
-              onClick={() => { closeMenu(); handleRetry(msg.id); }}
-            >
-              <MenuIcon name="retry" />
-              Retry
             </button>
           )}
 

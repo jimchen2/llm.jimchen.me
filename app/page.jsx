@@ -479,15 +479,15 @@ export default function App({ routeMode = "default" }) {
 
   const generateId = () => Math.random().toString(36).substring(2, 15);
 
-  const sendMessage = async (text = null, parentOverride = null, isBotRetry = false) => {
-    if ((!text?.trim() && !isBotRetry) || !settings.dbToken) {
+  const sendMessage = async (text = null) => {
+    if (!text?.trim() || !settings.dbToken) {
       if (!settings.dbToken) alert("Please authenticate first.");
       return;
     }
     // Random mode is read-only on a phone or tablet: never send from there.
     if (randomReadOnly) return;
 
-    const content = text || "";
+    const content = text;
     let convId = activeConversation;
     const isNewConv = !convId;
 
@@ -495,40 +495,47 @@ export default function App({ routeMode = "default" }) {
       convId = generateId();
     }
 
-    const parentId = parentOverride !== null ? parentOverride : currentId;
-    const userMsgId = generateId();
-    const botMsgId = generateId();
-
-    const newMsgs = { ...messages };
-
-    if (!isBotRetry) {
-      newMsgs[userMsgId] = { id: userMsgId, parent_id: parentId, role: "user", content };
-    }
-    newMsgs[botMsgId] = { id: botMsgId, parent_id: isBotRetry ? parentId : userMsgId, role: "assistant", content: "" };
-
-    setMessages(newMsgs);
-    setCurrentId(botMsgId);
-
-    const title = content ? content.substring(0, 30) + (content.length > 30 ? "..." : "") : "New Chat";
     // Determine the mode for this conversation:
     // - New conversations use the active route mode or the saved mode on "/".
     // - Existing conversations keep the mode they were created with.
     const conversationMode = isNewConv
       ? (routeMode !== "default" ? routeMode : settings.mode)
       : getConversationMode(convId);
+    // Enforce the short-conversation cap before anything is added locally —
+    // bailing out afterwards would leave a phantom empty turn on screen.
     const maxMessages = getModeMaxMessages(conversationMode);
-    if (!isBotRetry && Number.isFinite(maxMessages) && getActivePath().length >= maxMessages) {
+    if (Number.isFinite(maxMessages) && getActivePath().length >= maxMessages) {
       return;
     }
+
+    const parentId = currentId;
+    const userMsgId = generateId();
+    const botMsgId = generateId();
+
+    // Add the new turn with a functional update so a message sent in the same
+    // tick as another update (a streamed chunk, a deletion) is never dropped —
+    // building from the render-time snapshot used to resurrect messages that
+    // had just been deleted and lose concurrent stream writes.
+    const addedMessages = {
+      [userMsgId]: { id: userMsgId, parent_id: parentId, role: "user", content },
+      [botMsgId]: { id: botMsgId, parent_id: userMsgId, role: "assistant", content: "" },
+    };
+    setMessages((prev) => ({ ...prev, ...addedMessages }));
+    setCurrentId(botMsgId);
+    // The prompt only needs the ancestry of the new turn, so the render-time
+    // snapshot plus the added turn is enough — no need to wait a render.
+    const newMsgs = { ...messages, ...addedMessages };
+
+    const title = content ? content.substring(0, 30) + (content.length > 30 ? "..." : "") : "New Chat";
     if (isNewConv) {
       setActiveConversation(convId);
       setConversations((prev) => [{ id: convId, title, mode: conversationMode }, ...prev]);
     }
 
     // Send the mode's context to the LLM. Default/grammar/random keep the full
-    // active chain (or the retry's ancestry); short conversation mode caps it.
+    // active chain; short conversation mode caps it.
     // Random mode sends no system prompt at all — the server drops it there.
-    const path = getModeMessages(conversationMode, newMsgs, isBotRetry ? parentId : userMsgId);
+    const path = getModeMessages(conversationMode, newMsgs, userMsgId);
 
     try {
       if (isNewConv) {
@@ -553,7 +560,7 @@ export default function App({ routeMode = "default" }) {
         },
         body: JSON.stringify({
           messages: path,
-          userMsgId: isBotRetry ? null : userMsgId,
+          userMsgId,
           botMsgId,
           parentId,
           conversationId: convId,
@@ -647,15 +654,16 @@ export default function App({ routeMode = "default" }) {
 
       const msgMap = {};
       newMessages.forEach((m) => (msgMap[m.id] = m));
-      setMessages(msgMap);
+      // Branching deliberately swaps the whole view to the copied history.
+      setMessages(() => msgMap);
       setCurrentId(lastNewId);
     } catch {
       alert("Network Error: Could not branch conversation.");
     }
   };
 
-  const deleteMessage = async (msgId, skipConfirm = false) => {
-    if (!skipConfirm && !confirm("Delete this message?")) return false;
+  const deleteMessage = async (msgId) => {
+    if (!confirm("Delete this message?")) return false;
 
     const msgToDelete = messages[msgId];
     const parentId = msgToDelete ? msgToDelete.parent_id : null;
@@ -670,30 +678,24 @@ export default function App({ routeMode = "default" }) {
       console.warn("Local deletion only:", error);
     }
 
-    const newMsgs = { ...messages };
-    Object.values(newMsgs).forEach((m) => {
-      if (m.parent_id === msgId) {
-        m.parent_id = parentId;
+    // Functional update: children of the deleted message are re-parented to
+    // its parent, and nothing else in the map is rebuilt from a stale
+    // snapshot — leaving it to object-form state used to resurrect just-
+    // deleted messages and drop in-flight stream chunks.
+    setMessages((prev) => {
+      const next = {};
+      for (const [id, m] of Object.entries(prev)) {
+        if (id === msgId) continue;
+        next[id] = m.parent_id === msgId ? { ...m, parent_id: parentId } : m;
       }
+      return next;
     });
-
-    delete newMsgs[msgId];
-    setMessages(newMsgs);
 
     if (currentId === msgId) {
       setCurrentId(parentId);
     }
 
     return true;
-  };
-
-  const handleRetry = async (msgId) => {
-    const msg = messages[msgId];
-    if (!msg) return;
-    const parentId = msg.parent_id;
-    const deleted = await deleteMessage(msgId, true);
-    if (!deleted) return;
-    sendMessage(null, parentId, true);
   };
 
   const getSiblings = (msgId, parentId) => {
@@ -876,7 +878,6 @@ export default function App({ routeMode = "default" }) {
                     switchBranch={switchBranch}
                     handleCopy={handleCopy}
                     handleBranch={handleBranch}
-                    handleRetry={handleRetry}
                     deleteMessage={deleteMessage}
                     modelName={settings.model}
                     readOnly={randomReadOnly}
