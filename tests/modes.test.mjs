@@ -114,10 +114,10 @@ test('short conversation context is capped at the latest ten messages', () => {
 // on its chat-list row and in the contact bar, so every mode needs a name and
 // an unknown/missing mode falls back to the default one.
 test('every mode has a display label, unknown modes fall back to default', () => {
-  assert.equal(getModeLabel('default'), 'Default mode');
+  assert.equal(getModeLabel('default'), 'Coding mode');
   assert.equal(getModeLabel('grammar'), 'Russian mode');
   assert.equal(getModeLabel('practical'), 'Short conversation mode');
   assert.equal(getModeLabel('random'), 'Random mode');
-  assert.equal(getModeLabel(undefined), 'Default mode');
-  assert.equal(getModeLabel('nonsense'), 'Default mode');
+  assert.equal(getModeLabel(undefined), 'Coding mode');
+  assert.equal(getModeLabel('nonsense'), 'Coding mode');
 });

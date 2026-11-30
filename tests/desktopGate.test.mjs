@@ -31,19 +31,32 @@ test('mobile User-Agents are recognised, desktop ones are not', () => {
   assert.equal(isMobileUserAgent(''), false);
 });
 
-test('the device is not a computer outside a browser', () => {
+test('every device counts as a computer while the gate is disabled', () => {
+  // Random mode is available on phones too, so the cursor detection in
+  // isComputerDevice() is commented out and every device passes.
+  assert.equal(isComputerDevice(), true);
+
+  // --- Original expectation, kept for when the gate is restored ---
   // Server-side rendering has no window/navigator, so random mode stays off.
-  assert.equal(isComputerDevice(), false);
+  // assert.equal(isComputerDevice(), false);
 });
 
-test('server gate needs the desktop-mode header and rejects mobile clients', () => {
-  assert.equal(allowsRandomMode(request({ 'user-agent': DESKTOP_UA, [RANDOM_MODE_HEADER]: '1' })), true);
-  assert.equal(allowsRandomMode(request({ 'user-agent': DESKTOP_UA })), false);
+test('server gate accepts random-mode writes from every device (gate disabled)', () => {
+  // Phones may write to random mode now, with or without the unlock header.
+  assert.equal(allowsRandomMode(request({ 'user-agent': PHONE_UA })), true);
+  assert.equal(allowsRandomMode(request({ 'user-agent': IPHONE_UA })), true);
+  assert.equal(allowsRandomMode(request({ 'user-agent': DESKTOP_UA })), true);
+  assert.equal(allowsRandomMode(request({})), true);
+  assert.equal(allowsRandomMode(null), true);
+
+  // --- Original expectations, kept for when the gate is restored ---
+  // assert.equal(allowsRandomMode(request({ 'user-agent': DESKTOP_UA, [RANDOM_MODE_HEADER]: '1' })), true);
+  // assert.equal(allowsRandomMode(request({ 'user-agent': DESKTOP_UA })), false);
   // A phone in "desktop site" mode can fake the UA, but its coarse pointer
   // prevents the client from setting this header; mobile UAs are rejected too.
-  assert.equal(allowsRandomMode(request({ 'user-agent': PHONE_UA, [RANDOM_MODE_HEADER]: '1' })), false);
-  assert.equal(allowsRandomMode(request({ [RANDOM_MODE_HEADER]: '1' })), true); // no UA at all
-  assert.equal(allowsRandomMode(null), false);
+  // assert.equal(allowsRandomMode(request({ 'user-agent': PHONE_UA, [RANDOM_MODE_HEADER]: '1' })), false);
+  // assert.equal(allowsRandomMode(request({ [RANDOM_MODE_HEADER]: '1' })), true); // no UA at all
+  // assert.equal(allowsRandomMode(null), false);
 });
 
 test('random-mode headers are only added for random mode on a computer', () => {

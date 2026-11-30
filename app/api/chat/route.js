@@ -15,10 +15,11 @@ export async function POST(req) {
   const userMsg = messages.length > 0 ? messages[messages.length - 1] : null;
   const msgKey = `msgs:${conversationId}`;
 
-  // Random mode is read-only on a phone/tablet: the chat UI disables the
-  // composer and the editing actions there, and the server keeps this check so
-  // no random-mode turn can be written from such a device by accident. Reading
-  // random conversations is not gated anywhere.
+  // The computer-only write gate for random mode is currently disabled:
+  // allowsRandomMode() accepts every device (its original User-Agent + header
+  // check is commented out in lib/desktopGate.js, kept for later). This check
+  // is kept here so the gate can be restored by uncommenting that code.
+  // Reading random conversations is not gated anywhere.
   if (modeWriteRequiresComputer(mode) && !allowsRandomMode(req)) {
     return NextResponse.json({ error: "random_mode_desktop_only" }, { status: 403 });
   }

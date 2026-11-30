@@ -1,13 +1,12 @@
 // components/RandomModeGate.jsx
 //
-// Random mode is visible everywhere, exactly like any other conversation:
-// /random and /random/chat/[id] render the normal chat UI on a phone too. On a
-// device that is not a computer the app shows the chat read-only instead of
-// sending anything (see randomReadOnly in app/page.jsx).
+// Random mode is available everywhere, exactly like any other conversation:
+// /random and /random/chat/[id] render the normal, fully usable chat UI on a
+// phone too. The old computer-only read-only gate is disabled — its cursor
+// detection is commented out in lib/desktopGate.js, kept for later.
 //
-// This wrapper only delays the first render until the browser is available, so
-// the computer/phone decision comes from real pointer and User-Agent data
-// rather than from the server render (which cannot inspect either).
+// This wrapper only delays the first render until the browser is available,
+// keeping the first client render consistent with the server render.
 'use client';
 
 import { useEffect, useState } from 'react';
