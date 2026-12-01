@@ -857,3 +857,13 @@ html[data-theme="brutalist"] .chat-sidebar .flex-grow-1::-webkit-scrollbar-thumb
     transition: none;
   }
 }
+
+html[data-theme="brutalist"] .usage-chart {
+  --usage-accent: var(--acid);
+  --usage-muted: rgba(255, 255, 255, .75);
+  border: 1px solid var(--acid);
+  border-radius: 0;
+  font-family: var(--brutalist-mono);
+}
+html[data-theme="brutalist"] .usage-controls select { border-radius: 0; }
+html[data-theme="brutalist"] .usage-bar { border-radius: 0; }

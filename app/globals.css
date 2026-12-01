@@ -435,3 +435,40 @@ p:has(.katex-display) {
   margin: 0.35rem 0;
   background: rgba(255, 255, 255, 0.15);
 }
+
+/* Random-mode usage, kept in the archive's scrollable pane. */
+.usage-chart {
+  --usage-accent: #72b7f4;
+  --usage-muted: rgba(255, 255, 255, .65);
+  margin: .25rem .25rem 1.25rem;
+  padding: 1rem;
+  border: 1px solid rgba(255, 255, 255, .17);
+  border-radius: .75rem;
+  background: rgba(255, 255, 255, .04);
+  color: inherit;
+}
+.usage-chart-heading { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; }
+.usage-chart h2, .archive-list-heading { font-size: 1rem; font-weight: 700; margin: 0; }
+.usage-chart-heading p, .usage-footnote { margin: .3rem 0 0; color: var(--usage-muted); font-size: .75rem; line-height: 1.4; }
+.usage-total { text-align: right; line-height: 1.1; }
+.usage-total strong { display: block; font-size: 1.4rem; }
+.usage-total span { color: var(--usage-muted); font-size: .7rem; }
+.usage-controls { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+.usage-controls label { display: flex; align-items: center; gap: .35rem; color: var(--usage-muted); font-size: .75rem; }
+.usage-controls select { color: inherit; background: #343a40; border: 1px solid #737c85; border-radius: .3rem; padding: .25rem .35rem; font-size: .8rem; }
+.usage-plot-scroll { overflow-x: auto; margin-top: 1rem; }
+.usage-plot { display: flex; align-items: stretch; min-width: max-content; height: 148px; border-bottom: 1px solid rgba(255, 255, 255, .2); }
+.usage-column { flex: 1 0 38px; min-width: 38px; display: flex; flex-direction: column; align-items: center; }
+.usage-value { font-size: .65rem; color: var(--usage-muted); height: 16px; }
+.usage-bar-track { width: 100%; height: 100px; display: flex; align-items: flex-end; justify-content: center; }
+.usage-bar { width: 60%; max-width: 24px; background: var(--usage-accent); border-radius: 3px 3px 0 0; }
+.usage-label { color: var(--usage-muted); font-size: .6rem; white-space: nowrap; padding-top: .25rem; }
+.usage-status { margin: 1rem 0 0; color: var(--usage-muted); font-size: .8rem; }
+.usage-status button { padding: 0; border: 0; color: var(--usage-accent); background: none; text-decoration: underline; }
+.usage-details { margin-top: .75rem; font-size: .75rem; color: var(--usage-muted); }
+.usage-details summary { cursor: pointer; }
+.usage-details table { width: 100%; margin-top: .5rem; color: inherit; }
+.usage-details caption { color: inherit; caption-side: top; }
+.usage-details th, .usage-details td { padding: .2rem .25rem; border-bottom: 1px solid rgba(255,255,255,.1); }
+.usage-details th:last-child, .usage-details td:last-child { text-align: right; }
+.archive-list-heading { margin: 0 .5rem .5rem; }
