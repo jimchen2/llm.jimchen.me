@@ -17,6 +17,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Container, Form, ListGroup, Modal } from "react-bootstrap";
 import ChatAvatar from "../../components/ChatAvatar";
 import ConversationMenu from "../../components/ConversationMenu";
+import RandomUsageChart from "../../components/RandomUsageChart";
 import { formatArchivedAt } from "../../lib/archiveState";
 import {
   getModeChatPath,
@@ -49,6 +50,7 @@ export default function ArchivePage() {
 
   const [items, setItems] = useState([]);
   const [count, setCount] = useState(0);
+  const [usageRefresh, setUsageRefresh] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -246,12 +248,14 @@ export default function ArchivePage() {
     if (!dbToken) return;
     if (!confirm("Delete this entire conversation?")) return;
     try {
-      await fetch("/api/conversations", {
+      const res = await fetch("/api/conversations", {
         method: "DELETE",
         headers: { "Content-Type": "application/json", "x-db-token": dbToken },
         body: JSON.stringify({ id }),
       });
+      if (!res.ok) throw new Error(`Failed to delete conversation (${res.status})`);
       dropRow(id);
+      setUsageRefresh((value) => value + 1);
     } catch (err) {
       console.error(err);
       loadArchive(dbToken, 0);
@@ -317,6 +321,8 @@ export default function ArchivePage() {
         </div>
 
         <div className="flex-grow-1 overflow-auto p-2" onScroll={handleScroll}>
+          <RandomUsageChart token={dbToken} refreshKey={usageRefresh} />
+          <h2 className="archive-list-heading">Archived chats</h2>
           {isEmpty ? (
             <div className="archive-empty text-center px-3 py-5">
               <p className="mb-1 fw-bold">No archived chats</p>

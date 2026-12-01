@@ -2186,3 +2186,15 @@ html[data-theme="telegram"] .chat-sidebar .flex-grow-1::-webkit-scrollbar-thumb:
     animation: none;
   }
 }
+
+html[data-theme="telegram"] .usage-chart {
+  --usage-accent: #3390ec;
+  --usage-muted: var(--tg-text-secondary);
+  background: rgba(127, 127, 127, .08);
+  border-color: rgba(127, 127, 127, .25);
+}
+html[data-theme="telegram"] .usage-controls select {
+  color: var(--tg-text-primary, inherit);
+  background: var(--tg-background);
+  border-color: var(--tg-text-secondary);
+}
