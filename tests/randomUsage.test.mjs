@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMemoryRedis } from '../lib/memoryStore.js';
+import { buildBranchMessages } from '../lib/branching.js';
 import { buildUsageBuckets, getRandomMessageCounts } from '../lib/randomUsage.js';
 
 test('counts stored random user and assistant messages, including active and archived chats', async () => {
@@ -22,6 +23,58 @@ test('counts stored random user and assistant messages, including active and arc
     assert.equal(afterDelete.find((row) => row.date === '2001-01-01').count, 1);
   } finally {
     await redis.del(...ids.flatMap((id) => [`conv:${id}`, `msgs:${id}`]));
+  }
+});
+
+test('branching 20 stored messages does not add 20 new usage messages', async () => {
+  const redis = createMemoryRedis();
+  const prefix = `branch-usage-test-${Date.now()}`;
+  const sourceId = `${prefix}-source`;
+  const branchId = `${prefix}-branch`;
+  const firstDay = Date.parse('2001-02-01T12:00:00Z');
+  const secondDay = Date.parse('2001-02-02T12:00:00Z');
+  let parentId = null;
+  const original = Array.from({ length: 20 }, (_, index) => {
+    const id = `${prefix}-message-${index}`;
+    const message = {
+      id,
+      conversation_id: sourceId,
+      parent_id: parentId,
+      role: index % 2 === 0 ? 'user' : 'assistant',
+      content: `Message ${index}`,
+      created_at: firstDay + index,
+    };
+    parentId = id;
+    return message;
+  });
+  let copyIndex = 0;
+  const copies = buildBranchMessages(original, branchId, () => `${prefix}-copy-${copyIndex++}`);
+
+  try {
+    // Insert the branch first to prove that counting does not depend on Redis
+    // key order. Simulate one just-sent local message that had no timestamp
+    // when it was copied; the earlier source timestamp must still win.
+    await redis.hset(`conv:${branchId}`, { id: branchId, mode: 'random' });
+    await redis.hset(`conv:${sourceId}`, { id: sourceId, mode: 'random' });
+    await redis.hset(`msgs:${branchId}`, Object.fromEntries(copies.map((message) => [message.id, JSON.stringify(message)])));
+    await redis.hset(`msgs:${sourceId}`, Object.fromEntries(original.map((message) => [message.id, JSON.stringify(message)])));
+    await redis.hset(`msgs:${branchId}`, copies[0].id, JSON.stringify({ ...copies[0], created_at: secondDay }));
+
+    const afterBranch = await getRandomMessageCounts(redis);
+    assert.deepEqual(afterBranch.filter((row) => row.date.startsWith('2001-')), [{ date: '2001-02-01', count: 20 }]);
+
+    // A turn written after the branch is genuinely new and counts normally.
+    await redis.hset(`msgs:${branchId}`, {
+      'new-user': JSON.stringify({ id: 'new-user', role: 'user', created_at: secondDay }),
+      'new-assistant': JSON.stringify({ id: 'new-assistant', role: 'assistant', created_at: secondDay + 1 }),
+    });
+    const afterNewTurn = await getRandomMessageCounts(redis);
+    assert.deepEqual(afterNewTurn.filter((row) => row.date.startsWith('2001-')), [
+      { date: '2001-02-01', count: 20 },
+      { date: '2001-02-02', count: 2 },
+    ]);
+  } finally {
+    await redis.del(`conv:${sourceId}`, `msgs:${sourceId}`, `conv:${branchId}`, `msgs:${branchId}`);
   }
 });
 

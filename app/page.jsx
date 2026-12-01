@@ -8,6 +8,7 @@ import SettingsModal from "../components/SettingsModal";
 import MessageNode from "../components/MessageNode";
 import ChatAvatar from "../components/ChatAvatar";
 import { updateReplyContent } from "../lib/replyContent";
+import { buildBranchMessages } from "../lib/branching";
 import {
   getModeChatPath,
   getModeHomePath,
@@ -702,24 +703,8 @@ export default function App({ routeMode = "default" }) {
         body: JSON.stringify({ id: newConvId, title, mode: branchMode }),
       });
 
-      const newMessages = [];
-      let lastNewId = null;
-      const idMap = {};
-      let time = Date.now();
-
-      for (const m of path) {
-        const newId = generateId();
-        idMap[m.id] = newId;
-        newMessages.push({
-          id: newId,
-          conversation_id: newConvId,
-          parent_id: m.parent_id ? idMap[m.parent_id] : null,
-          role: m.role,
-          content: m.content,
-          created_at: time++,
-        });
-        lastNewId = newId;
-      }
+      const newMessages = buildBranchMessages(path, newConvId, generateId);
+      const lastNewId = newMessages[newMessages.length - 1]?.id || null;
 
       await fetch("/api/messages", {
         method: "POST",
