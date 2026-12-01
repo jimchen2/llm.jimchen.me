@@ -92,7 +92,7 @@ export default function RandomUsageChart({ token, refreshKey }) {
               <tbody>{buckets.map((bucket) => <tr key={bucket.date}><td>{bucket.date}</td><td>{bucket.count}</td></tr>)}</tbody>
             </table>
           </details>
-          <p className="usage-footnote">Scroll the chart horizontally for earlier dates. Includes active and archived chats. Deleted messages and chats are not counted.{period === 'week' ? ' Weeks start Monday.' : ''}</p>
+          <p className="usage-footnote">Scroll the chart horizontally for earlier dates. Includes active and archived chats. Branched history counts once at its original message time; deleted messages and chats are not counted.{period === 'week' ? ' Weeks start Monday.' : ''}</p>
         </>}
     </section>
   );
