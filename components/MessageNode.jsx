@@ -229,9 +229,20 @@ export default function MessageNode({
               </div>
             ) : (
               renderedMessage.type === 'text' ? (
-                <div className="markdown-body message-plain-text fs-5" style={{ fontSize: '1.1rem' }}>
-                  {renderedMessage.content}
-                </div>
+                <>
+                  {/* The whole message could not be rendered, so it is shown
+                      as its original source. Say why, and set the text in a
+                      different face (see .message-plain-text) so it is not
+                      mistaken for a normally rendered reply. */}
+                  <div className="message-render-error" role="note">
+                    {renderedMessage.reason === 'katex'
+                      ? 'KaTeX parse error — showing the raw message.'
+                      : 'Markdown parse error — showing the raw message.'}
+                  </div>
+                  <div className="markdown-body message-plain-text fs-5" style={{ fontSize: '1.1rem' }}>
+                    {renderedMessage.content}
+                  </div>
+                </>
               ) : (
                 <div
                   className="markdown-body fs-5"
