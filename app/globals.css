@@ -252,7 +252,7 @@ p:has(.katex-display) {
 /* ==================================================== */
 /* The chat header, per-message timestamps, the round
    mode avatars and the chat-list mode labels are only
-   rendered by the opt-in Telegram theme; keep them out
+   rendered by the opt-in Telegram themes (light and dark); keep them out
    of the light, dark and brutalist layouts. */
 .chat-header,
 .message-time,
@@ -263,8 +263,9 @@ p:has(.katex-display) {
   display: none;
 }
 
-/* The paper-plane SVG is enabled only by the Telegram composer styles; other
-   themes continue to show their regular text-only Send button. */
+/* The paper-plane SVG is enabled only by the Telegram composer styles
+   (light and dark); other themes continue to show their regular
+   text-only Send button. */
 .chat-send-icon {
   display: none;
 }

@@ -127,10 +127,14 @@
 }
 
 /*
- * Opt-in "Telegram" appearance — a close replica of Telegram Web A
- * (web.telegram.org/a), the client implemented in github.com/Ajaxy/telegram-tt.
+ * Opt-in "Telegram" and "Telegram dark" appearances — close replicas of
+ * Telegram Web A (web.telegram.org/a), the client implemented in
+ * github.com/Ajaxy/telegram-tt. The two share every layout rule below
+ * (scoped with :is(html[data-theme="telegram"],
+ * html[data-theme="telegram-dark"])); only their --tg-* palettes differ,
+ * the dark one taken from Web A's own dark theme (night.html).
  *
- * The values below are taken from that client's own design tokens
+ * The light values below are taken from that client's own design tokens
  * (src/styles/_variables.scss, src/styles/themes.json, src/styles/index.scss,
  * src/components/main/Main.scss, MiddleHeader.scss, Chat.scss,
  * message-content.scss and _composer-primitives.scss):
@@ -152,8 +156,9 @@
  *
  * Specificity notes: Bootstrap's color utilities (.bg-dark, .bg-light, ...)
  * are !important and several layout paddings are !important as well, so the
- * rules below are scoped with `.chat-app-root` / `html[data-theme="telegram"]`
- * and repeat Bootstrap's own !important where needed.
+ * rules below are scoped with `.chat-app-root` /
+ * `:is(html[data-theme="telegram"], html[data-theme="telegram-dark"])` and
+ * repeat Bootstrap's own !important where needed.
  */
 
 html[data-theme="telegram"] {
@@ -256,7 +261,120 @@ html[data-theme="telegram"] {
   --bs-border-radius: var(--tg-radius-default);
 }
 
-html[data-theme="telegram"] body {
+
+/*
+ * "Telegram dark" — the night counterpart of the theme above. Same island
+ * layout, same geometry, same Roboto type; only the palette changes. The
+ * values are taken from Telegram Web A's own dark theme (web.telegram.org/a
+ * with `theme-dark`, saved as night.html): --color-primary #8774E1,
+ * --color-background #212121, --color-background-secondary #0F0F0F,
+ * --color-background-own #766AC8, --color-text #ffffff,
+ * --color-text-secondary #AAAAAA, --color-borders #303030, and the matching
+ * incoming/outgoing message colors. Every layout rule above is shared with
+ * the light theme through :is(html[data-theme="telegram"],
+ * html[data-theme="telegram-dark"]), so the two appearances can never drift
+ * apart in structure — only in color.
+ */
+html[data-theme="telegram-dark"] {
+  color-scheme: dark;
+
+  /* Accent (night.html: --color-primary / --color-primary-shade) */
+  --tg-primary: #8774e1;
+  --tg-primary-shade: #7c6bcf;
+  --tg-primary-darker: #7161bd;
+  --tg-primary-tint: rgba(135, 116, 225, 0.1);
+  --tg-primary-tint-hover: rgba(135, 116, 225, 0.2);
+
+  /* App surfaces (night.html: --color-background / -secondary) */
+  --tg-background: #212121;
+  --tg-background-secondary: #191919;
+  --tg-background-secondary-accent: #0f0f0f;
+  --tg-background-sidebar: #0f0f0f;
+  --tg-chat-hover: #2c2c2c;
+  --tg-chat-active: #8774e1;
+  --tg-item-active: #292929;
+
+  /* Text + iconography */
+  --tg-text: #ffffff;
+  --tg-text-secondary: #aaaaaa;
+  --tg-text-meta: #aaaaaa;
+  --tg-text-placeholder: #717579;
+  --tg-icon-secondary: #aaaaaa;
+  --tg-list-icon: #a2a2a2;
+  --tg-borders: #303030;
+  --tg-borders-input: #5b5b5a;
+  --tg-dividers: #3b3b3d;
+  --tg-menu-separator: rgba(255, 255, 255, 0.1);
+  --tg-error: #eb5545;
+  --tg-green: #00c73e;
+  --tg-text-green: #00c73e;
+
+  /* Message bubbles (night.html: --message-incoming/outgoing-background) */
+  --tg-in-bg: #212121;
+  --tg-out-bg: #766ac8;
+  --tg-in-text: #ffffff;
+  --tg-out-text: #ffffff;
+  --tg-in-meta: rgba(255, 255, 255, 0.5);
+  --tg-out-meta: rgba(255, 255, 255, 0.65);
+  --tg-out-accent: #ffffff;
+  --tg-username: #e9eef4;
+  --tg-link: #8774e1;
+  --tg-out-link: #ffffff;
+  --tg-code: #8774e1;
+  --tg-code-own: #ffffff;
+  --tg-code-bg: rgba(0, 0, 0, 0.5);
+
+  /* Shadows (night.html: --color-default-shadow #1010109c) */
+  --tg-shadow-island: 0 1px 4px 0 rgba(0, 0, 0, 0.4);
+  --tg-shadow-pane: 0 1px 5px -1px rgba(0, 0, 0, 0.5);
+  --tg-shadow-footer: 0 1px 8px 1px rgba(0, 0, 0, 0.45);
+  --tg-shadow-menu: 0 4px 8px 2px rgba(0, 0, 0, 0.55);
+  --tg-default-shadow: rgba(16, 16, 16, 0.61);
+
+  /* Radii + layout widths: identical to the light theme. */
+  --tg-radius-island: 1.5rem;
+  --tg-radius-pane: 1.5rem;
+  --tg-radius-header: 2rem;
+  --tg-radius-list-item: 1rem;
+  --tg-radius-menu: 1rem;
+  --tg-radius-modal: 2rem;
+  --tg-radius-button: 1.75rem;
+  --tg-radius-default: 1rem;
+  --tg-radius-default-small: 0.625rem;
+  --tg-radius-messages: 0.9375rem;
+  --tg-radius-messages-small: 0.375rem;
+  --tg-radius-toast: 1rem;
+  --tg-messages-container-width: 47.5rem;
+  --tg-middle-panel-padding: 1rem;
+  --tg-middle-header-height: 3rem;
+  --tg-composer-height: 3rem;
+
+  /* Typography: identical to the light theme. */
+  --tg-font: "Telegram Roboto", "Roboto", -apple-system, BlinkMacSystemFont, "Apple Color Emoji",
+    "Segoe UI", Oxygen, Ubuntu, Cantarell, "Fira Sans", "Droid Sans",
+    "Helvetica Neue", sans-serif;
+  --tg-font-mono: "Cascadia Mono", "Roboto Mono", "Droid Sans Mono", "SF Mono",
+    Menlo, "Ubuntu Mono", "Consolas", monospace;
+
+  /* Dark wallpaper: the same Telegram doodles, faint white on near-black.
+     The shared rules below paint it over a #0f0f0f gradient for the dark
+     theme (see the Telegram dark overrides at the end of this file). */
+  --tg-wallpaper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.14' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M26 44l34 12-16 22-7-13z'/%3E%3Cpath d='M60 56L44 78'/%3E%3Cpath d='M118 30c-4-7-15-5-15 4 0 7 15 15 15 15s15-8 15-15c0-9-11-11-15-4z'/%3E%3Cpath d='M206 18l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z'/%3E%3Cpath d='M38 118a9 9 0 0 1 9-9 12 12 0 0 1 22 4 8 8 0 0 1 1 16H47a9 9 0 0 1-9-11z'/%3E%3Ccircle cx='160' cy='104' r='12'/%3E%3Cpath d='M146 112c8 4 19 2 26-5'/%3E%3Cpath d='M154 104h.1M166 104h.1M155 110c3 3 9 3 12 0'/%3E%3Cpath d='M228 92c-8 0-12 5-12 12v10l6-4h12c8 0 12-5 12-12s-6-6-18-6z'/%3E%3Cpath d='M22 196c4-6 12-6 16 0 4-6 12-6 16 0'/%3E%3Ccircle cx='92' cy='196' r='5'/%3E%3Cpath d='M92 184v-4M92 212v-4M80 196h-4M108 196h-4M83 187l-3-3M104 208l-3-3M83 205l-3 3M104 184l-3 3'/%3E%3Cpath d='M96 148c8-8 22-8 30 0M126 148c8-8 22-8 30 0'/%3E%3Cpath d='M190 178l-10 26 14-6 14 6-10-26z'/%3E%3Cpath d='M210 158l3 7 7 .7-5 5 1.5 7-6.5-3.7-6.5 3.7 1.5-7-5-5 7-.7z'/%3E%3Cpath d='M60 232h24M72 220v24'/%3E%3Ccircle cx='160' cy='214' r='10'/%3E%3Cpath d='M156 214h.1M164 214h.1M156 219c2.6 2 5.4 2 8 0'/%3E%3Cpath d='M224 232c-5 0-8 3-8 8v10l4-3h8c5 0 8-3 8-8'/%3E%3Cpath d='M30 78l3 7 7 .7-5 5 1.5 7-6.5-3.7-6.5 3.7 1.5-7-5-5 7-.7z'/%3E%3C/g%3E%3Cg fill='%23ffffff' fill-opacity='0.1'%3E%3Ccircle cx='192' cy='52' r='3'/%3E%3Ccircle cx='132' cy='248' r='2.6'/%3E%3Ccircle cx='214' cy='146' r='3'/%3E%3Ccircle cx='40' cy='168' r='2.4'/%3E%3Ccircle cx='176' cy='40' r='2.4'/%3E%3Ccircle cx='24' cy='236' r='2.4'/%3E%3C/g%3E%3C/svg%3E");
+  --tg-tail-in: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 18'%3E%3Cpath fill='%23000000' d='M3 17h6V0c-.193 2.84-.876 5.767-2.05 8.782-.904 2.325-2.446 4.485-4.625 6.48A1 1 0 003 17z'/%3E%3C/svg%3E");
+  --tg-tail-out: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 18'%3E%3Cpath fill='%23000000' d='M6 17H0V0c.193 2.84.876 5.767 2.05 8.782.904 2.325 2.446 4.485 4.625 6.48A1 1 0 016 17z'/%3E%3C/svg%3E");
+
+  --bs-body-color: var(--tg-text);
+  --bs-body-bg: var(--tg-background);
+  --bs-body-font-family: var(--tg-font);
+  --bs-border-color: var(--tg-borders);
+  --bs-primary: var(--tg-primary);
+  --bs-primary-rgb: 135, 116, 225;
+  --bs-link-color: var(--tg-link);
+  --bs-link-hover-color: var(--tg-primary-shade);
+  --bs-border-radius: var(--tg-radius-default);
+}
+
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) body {
   color: var(--tg-text);
   background: var(--tg-background);
   font-family: var(--tg-font);
@@ -267,25 +385,25 @@ html[data-theme="telegram"] body {
   user-select: none;
 }
 
-html[data-theme="telegram"] input,
-html[data-theme="telegram"] textarea,
-html[data-theme="telegram"] .markdown-body {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) input,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) textarea,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .markdown-body {
   user-select: text;
 }
 
-html[data-theme="telegram"] button,
-html[data-theme="telegram"] input,
-html[data-theme="telegram"] select,
-html[data-theme="telegram"] textarea {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) button,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) input,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) select,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) textarea {
   font-family: inherit;
 }
 
-html[data-theme="telegram"] ::selection {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) ::selection {
   color: var(--tg-text);
   background: rgba(51, 144, 236, 0.3);
 }
 
-html[data-theme="telegram"] :focus-visible {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) :focus-visible {
   outline: 2px solid var(--tg-primary);
   outline-offset: 2px;
 }
@@ -294,8 +412,8 @@ html[data-theme="telegram"] :focus-visible {
 /* WALLPAPER + APP SURFACE                                              */
 /* ==================================================================== */
 /* Web A paints the wallpaper behind the whole app and lets the chat list
-   and the contact header float above it as white "islands". */
-html[data-theme="telegram"] .chat-app-root {
+   and the contact header float above it as "islands". */
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root {
   color: var(--tg-text);
   background-color: #aac192;
   background-image:
@@ -318,7 +436,7 @@ html[data-theme="telegram"] .chat-app-root {
 
 /* The middle pane is transparent so the wallpaper reaches the bubbles, the
    header island and the composer. */
-html[data-theme="telegram"] .chat-app-root .chat-main {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-main {
   color: var(--tg-text);
   background: transparent !important;
 }
@@ -330,39 +448,39 @@ html[data-theme="telegram"] .chat-app-root .chat-main {
    Bootstrap utilities everywhere, but region rules further down (the
    transparent chat pane, the transparent message list, the composer) still
    win even though Bootstrap's utilities are !important. */
-html[data-theme="telegram"] .chat-app-root :where(.bg-white) {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root :where(.bg-white) {
   --bs-bg-opacity: 1;
   background-color: var(--tg-background) !important;
 }
 
-html[data-theme="telegram"] .chat-app-root :where(.bg-light) {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root :where(.bg-light) {
   --bs-bg-opacity: 1;
   background-color: var(--tg-background-secondary) !important;
 }
 
-html[data-theme="telegram"] .chat-app-root :where(.bg-dark) {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root :where(.bg-dark) {
   --bs-bg-opacity: 1;
   background-color: var(--tg-background) !important;
 }
 
-html[data-theme="telegram"] .chat-app-root :where(.text-light),
-html[data-theme="telegram"] .chat-app-root :where(.text-dark) {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root :where(.text-light),
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root :where(.text-dark) {
   color: var(--tg-text) !important;
 }
 
-html[data-theme="telegram"] .chat-app-root :where(.text-secondary),
-html[data-theme="telegram"] .chat-app-root :where(.text-muted) {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root :where(.text-secondary),
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root :where(.text-muted) {
   color: var(--tg-text-secondary) !important;
 }
 
-html[data-theme="telegram"] .chat-app-root :where(.text-danger) {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root :where(.text-danger) {
   color: var(--tg-error) !important;
 }
 
-html[data-theme="telegram"] .chat-app-root :where(.border-secondary),
-html[data-theme="telegram"] .chat-app-root :where(.border-top),
-html[data-theme="telegram"] .chat-app-root :where(.border-bottom),
-html[data-theme="telegram"] .chat-app-root :where(.border-end) {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root :where(.border-secondary),
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root :where(.border-top),
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root :where(.border-bottom),
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root :where(.border-end) {
   border-color: var(--tg-borders) !important;
 }
 
@@ -370,9 +488,9 @@ html[data-theme="telegram"] .chat-app-root :where(.border-end) {
 /* BUTTONS                                                              */
 /* ==================================================================== */
 /* Web A buttons are text/icon pills without boxed chrome. */
-html[data-theme="telegram"] .chat-app-root .btn,
-html[data-theme="telegram"] .modal .btn,
-html[data-theme="telegram"] .offcanvas .btn {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .btn,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .offcanvas .btn {
   --bs-btn-focus-box-shadow: none;
   display: inline-flex;
   align-items: center;
@@ -392,30 +510,30 @@ html[data-theme="telegram"] .offcanvas .btn {
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-html[data-theme="telegram"] .chat-app-root .btn:hover:not(:disabled),
-html[data-theme="telegram"] .modal .btn:hover:not(:disabled),
-html[data-theme="telegram"] .offcanvas .btn:hover:not(:disabled) {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn:hover:not(:disabled),
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .btn:hover:not(:disabled),
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .offcanvas .btn:hover:not(:disabled) {
   color: var(--tg-primary);
   background: var(--tg-primary-tint);
 }
 
-html[data-theme="telegram"] .chat-app-root .btn:active:not(:disabled),
-html[data-theme="telegram"] .modal .btn:active:not(:disabled),
-html[data-theme="telegram"] .offcanvas .btn:active:not(:disabled) {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn:active:not(:disabled),
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .btn:active:not(:disabled),
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .offcanvas .btn:active:not(:disabled) {
   background: var(--tg-primary-tint-hover);
 }
 
-html[data-theme="telegram"] .chat-app-root .btn:disabled,
-html[data-theme="telegram"] .modal .btn:disabled,
-html[data-theme="telegram"] .offcanvas .btn:disabled {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn:disabled,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .btn:disabled,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .offcanvas .btn:disabled {
   color: var(--tg-text-placeholder);
   background: transparent;
   opacity: 1;
 }
 
-html[data-theme="telegram"] .chat-app-root .btn.btn-sm,
-html[data-theme="telegram"] .modal .btn.btn-sm,
-html[data-theme="telegram"] .offcanvas .btn.btn-sm {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn.btn-sm,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .btn.btn-sm,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .offcanvas .btn.btn-sm {
   padding: 0.25rem 0.5rem;
   border-radius: 0.5rem;
   font-size: 0.8125rem;
@@ -423,10 +541,10 @@ html[data-theme="telegram"] .offcanvas .btn.btn-sm {
 
 /* Filled actions (Save, Authenticate, Send-chat, edit Save) keep Web A's solid
    accent with a pill radius and uppercase label. */
-html[data-theme="telegram"] .chat-app-root .btn-primary,
-html[data-theme="telegram"] .chat-app-root .btn-success,
-html[data-theme="telegram"] .modal .btn-primary,
-html[data-theme="telegram"] .modal .btn-success {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn-primary,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn-success,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .btn-primary,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .btn-success {
   padding: 0.625rem 1.25rem;
   color: #ffffff;
   background: var(--tg-primary);
@@ -436,74 +554,74 @@ html[data-theme="telegram"] .modal .btn-success {
   letter-spacing: 0.01em;
 }
 
-html[data-theme="telegram"] .chat-app-root .btn-primary:hover:not(:disabled),
-html[data-theme="telegram"] .chat-app-root .btn-success:hover:not(:disabled),
-html[data-theme="telegram"] .modal .btn-primary:hover:not(:disabled),
-html[data-theme="telegram"] .modal .btn-success:hover:not(:disabled) {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn-primary:hover:not(:disabled),
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn-success:hover:not(:disabled),
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .btn-primary:hover:not(:disabled),
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .btn-success:hover:not(:disabled) {
   color: #ffffff;
   background: var(--tg-primary-shade);
 }
 
-html[data-theme="telegram"] .chat-app-root .btn-outline-secondary,
-html[data-theme="telegram"] .chat-app-root .btn-outline-dark,
-html[data-theme="telegram"] .chat-app-root .btn-outline-primary,
-html[data-theme="telegram"] .chat-app-root .btn-secondary,
-html[data-theme="telegram"] .modal .btn-outline-secondary,
-html[data-theme="telegram"] .modal .btn-secondary {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn-outline-secondary,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn-outline-dark,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn-outline-primary,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn-secondary,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .btn-outline-secondary,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .btn-secondary {
   color: var(--tg-primary);
   background: transparent;
   border: 0;
 }
 
-html[data-theme="telegram"] .chat-app-root .btn-outline-secondary:hover:not(:disabled),
-html[data-theme="telegram"] .chat-app-root .btn-outline-dark:hover:not(:disabled),
-html[data-theme="telegram"] .chat-app-root .btn-outline-primary:hover:not(:disabled),
-html[data-theme="telegram"] .chat-app-root .btn-secondary:hover:not(:disabled),
-html[data-theme="telegram"] .modal .btn-outline-secondary:hover:not(:disabled),
-html[data-theme="telegram"] .modal .btn-secondary:hover:not(:disabled) {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn-outline-secondary:hover:not(:disabled),
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn-outline-dark:hover:not(:disabled),
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn-outline-primary:hover:not(:disabled),
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn-secondary:hover:not(:disabled),
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .btn-outline-secondary:hover:not(:disabled),
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .btn-secondary:hover:not(:disabled) {
   color: var(--tg-primary);
   background: var(--tg-primary-tint);
 }
 
-html[data-theme="telegram"] .chat-app-root .btn-outline-danger,
-html[data-theme="telegram"] .chat-app-root .btn-danger {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn-outline-danger,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn-danger {
   color: var(--tg-error);
   background: transparent;
   border: 0;
 }
 
-html[data-theme="telegram"] .chat-app-root .btn-outline-danger:hover:not(:disabled),
-html[data-theme="telegram"] .chat-app-root .btn-danger:hover:not(:disabled) {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn-outline-danger:hover:not(:disabled),
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn-danger:hover:not(:disabled) {
   color: var(--tg-error);
   background: rgba(255, 59, 48, 0.1);
 }
 
-html[data-theme="telegram"] .chat-app-root .btn-link {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn-link {
   padding: 0 !important;
   color: var(--tg-list-icon);
   background: transparent;
   border: 0;
 }
 
-html[data-theme="telegram"] .chat-app-root .btn-link:hover:not(:disabled) {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn-link:hover:not(:disabled) {
   color: var(--tg-text-secondary);
   background: transparent;
 }
 
-html[data-theme="telegram"] .chat-app-root .btn-group {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn-group {
   gap: 0;
 }
 
-html[data-theme="telegram"] .chat-app-root .btn-group > .btn {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn-group > .btn {
   margin-left: 0;
 }
 
 /* ==================================================================== */
 /* CHAT LIST ISLAND                                                     */
 /* ==================================================================== */
-/* Web A's #LeftColumn: a floating white island, 1rem from the window edge,
+/* Web A's #LeftColumn: a floating island, 1rem from the window edge,
    rounded 1.5rem, with a barely-there shadow over the wallpaper. */
-html[data-theme="telegram"] .chat-app-root > .chat-sidebar-shell {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root > .chat-sidebar-shell {
   position: relative;
   z-index: 1;
   overflow: hidden;
@@ -515,16 +633,16 @@ html[data-theme="telegram"] .chat-app-root > .chat-sidebar-shell {
 
 /* Web A sizes the chat list at ~25vw within 16rem..26.5rem. The collapsed
    rail keeps the folders-sidebar width (4.5rem). */
-html[data-theme="telegram"] .chat-app-root > .chat-sidebar-shell:not(.is-collapsed) {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root > .chat-sidebar-shell:not(.is-collapsed) {
   width: clamp(16rem, 25vw, 26.5rem) !important;
 }
 
-html[data-theme="telegram"] .chat-app-root > .chat-sidebar-shell.is-collapsed {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root > .chat-sidebar-shell.is-collapsed {
   width: 4.5rem !important;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-sidebar,
-html[data-theme="telegram"] .chat-mobile-sidebar .chat-sidebar {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-sidebar,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .chat-sidebar {
   position: relative;
   color: var(--tg-text) !important;
   background: var(--tg-background) !important;
@@ -532,9 +650,9 @@ html[data-theme="telegram"] .chat-mobile-sidebar .chat-sidebar {
   font-size: 1rem;
 }
 
-/* The collapsed rail, styled like Web A's folder rail: a white strip with
+/* The collapsed rail, styled like Web A's folder rail: a strip with
    round icon buttons. */
-html[data-theme="telegram"] .chat-app-root .chat-sidebar-rail {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-sidebar-rail {
   color: var(--tg-text);
   background: var(--tg-background) !important;
   border: 0 !important;
@@ -542,7 +660,7 @@ html[data-theme="telegram"] .chat-app-root .chat-sidebar-rail {
   align-items: flex-start;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-sidebar-rail .btn-outline-light {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-sidebar-rail .btn-outline-light {
   width: 2.5rem;
   height: 2.5rem;
   padding: 0;
@@ -553,7 +671,7 @@ html[data-theme="telegram"] .chat-app-root .chat-sidebar-rail .btn-outline-light
   font-size: 0;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-sidebar-rail .btn-outline-light span {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-sidebar-rail .btn-outline-light span {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -562,7 +680,7 @@ html[data-theme="telegram"] .chat-app-root .chat-sidebar-rail .btn-outline-light
   font-size: 0;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-sidebar-rail .btn-outline-light span::before {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-sidebar-rail .btn-outline-light span::before {
   content: "";
   width: 1.125rem;
   height: 0.125rem;
@@ -571,14 +689,14 @@ html[data-theme="telegram"] .chat-app-root .chat-sidebar-rail .btn-outline-light
   box-shadow: 0 -0.375rem 0 currentColor, 0 0.375rem 0 currentColor;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-sidebar-rail .btn-outline-light:hover:not(:disabled) {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-sidebar-rail .btn-outline-light:hover:not(:disabled) {
   color: var(--tg-text);
   background: var(--tg-chat-hover);
 }
 
 /* ---- Chat-list header (Web A #LeftMainHeader / .left-header) ---- */
-html[data-theme="telegram"] .chat-sidebar .chat-sidebar-header,
-html[data-theme="telegram"] .chat-mobile-sidebar .chat-sidebar-header {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .chat-sidebar-header,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .chat-sidebar-header {
   position: static;
   display: flex !important;
   flex: 0 0 auto;
@@ -590,14 +708,14 @@ html[data-theme="telegram"] .chat-mobile-sidebar .chat-sidebar-header {
   background: transparent;
 }
 
-html[data-theme="telegram"] .chat-sidebar .chat-sidebar-collapse-wrap {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .chat-sidebar-collapse-wrap {
   order: 0;
   display: flex !important;
   flex: 0 0 auto;
   justify-content: flex-start !important;
 }
 
-html[data-theme="telegram"] .chat-sidebar .chat-sidebar-collapse.btn {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .chat-sidebar-collapse.btn {
   width: 2.5rem;
   min-width: 2.5rem;
   height: 2.5rem;
@@ -608,14 +726,14 @@ html[data-theme="telegram"] .chat-sidebar .chat-sidebar-collapse.btn {
   border-radius: 50%;
 }
 
-html[data-theme="telegram"] .chat-sidebar .chat-sidebar-collapse.btn:hover:not(:disabled) {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .chat-sidebar-collapse.btn:hover:not(:disabled) {
   color: var(--tg-text);
   background: var(--tg-chat-hover);
 }
 
 /* The collapse chevron becomes the three-line menu glyph Web A shows at the
    left of the chat-list header. */
-html[data-theme="telegram"] .chat-sidebar .chat-sidebar-collapse.btn > span {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .chat-sidebar-collapse.btn > span {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -624,7 +742,7 @@ html[data-theme="telegram"] .chat-sidebar .chat-sidebar-collapse.btn > span {
   font-size: 0;
 }
 
-html[data-theme="telegram"] .chat-sidebar .chat-sidebar-collapse.btn > span::before {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .chat-sidebar-collapse.btn > span::before {
   content: "";
   width: 1.125rem;
   height: 0.125rem;
@@ -634,8 +752,8 @@ html[data-theme="telegram"] .chat-sidebar .chat-sidebar-collapse.btn > span::bef
 }
 
 /* Title: 1.25rem Roboto medium, like `.left-header h3`. */
-html[data-theme="telegram"] .chat-sidebar .chat-sidebar-heading,
-html[data-theme="telegram"] .chat-mobile-sidebar .chat-sidebar-heading {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .chat-sidebar-heading,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .chat-sidebar-heading {
   display: block;
   flex: 1 1 auto;
   order: 1;
@@ -652,8 +770,8 @@ html[data-theme="telegram"] .chat-mobile-sidebar .chat-sidebar-heading {
 /* ---- Floating "new chat" button (Web A NewChatButton) ---- */
 /* The round blue pencil Web A floats at the bottom-right of the chat list
    (`right: 1rem; bottom: 1rem`). The settings row below leaves room for it. */
-html[data-theme="telegram"] .chat-sidebar .chat-new-chat.btn,
-html[data-theme="telegram"] .chat-mobile-sidebar .chat-new-chat.btn {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .chat-new-chat.btn,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .chat-new-chat.btn {
   position: absolute;
   right: 1rem;
   bottom: calc(1rem + env(safe-area-inset-bottom));
@@ -677,19 +795,19 @@ html[data-theme="telegram"] .chat-mobile-sidebar .chat-new-chat.btn {
   transition: background-color 0.15s ease, transform 0.15s ease;
 }
 
-html[data-theme="telegram"] .chat-sidebar .chat-new-chat.btn:hover:not(:disabled),
-html[data-theme="telegram"] .chat-mobile-sidebar .chat-new-chat.btn:hover:not(:disabled) {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .chat-new-chat.btn:hover:not(:disabled),
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .chat-new-chat.btn:hover:not(:disabled) {
   color: #ffffff !important;
   background: var(--tg-primary-shade) !important;
   transform: translateY(-1px);
 }
 
-html[data-theme="telegram"] .chat-sidebar .chat-new-chat.btn:active:not(:disabled),
-html[data-theme="telegram"] .chat-mobile-sidebar .chat-new-chat.btn:active:not(:disabled) {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .chat-new-chat.btn:active:not(:disabled),
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .chat-new-chat.btn:active:not(:disabled) {
   transform: translateY(0);
 }
 
-html[data-theme="telegram"] .chat-new-chat-icon {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-new-chat-icon {
   display: block;
   width: 1.5rem;
   height: 1.5rem;
@@ -697,8 +815,8 @@ html[data-theme="telegram"] .chat-new-chat-icon {
 }
 
 /* The label stays available to assistive technology but is not painted. */
-html[data-theme="telegram"] .chat-sidebar .chat-new-chat-text,
-html[data-theme="telegram"] .chat-mobile-sidebar .chat-new-chat-text {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .chat-new-chat-text,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .chat-new-chat-text {
   position: absolute;
   overflow: hidden;
   width: 1px;
@@ -708,21 +826,21 @@ html[data-theme="telegram"] .chat-mobile-sidebar .chat-new-chat-text {
 }
 
 /* ---- Chat list rows (Web A .Chat / .ListItem) ---- */
-html[data-theme="telegram"] .chat-sidebar .flex-grow-1,
-html[data-theme="telegram"] .chat-mobile-sidebar .flex-grow-1 {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .flex-grow-1,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .flex-grow-1 {
   padding: 0.5rem 0.5rem 0 !important;
 }
 
-html[data-theme="telegram"] .chat-sidebar .list-group,
-html[data-theme="telegram"] .chat-mobile-sidebar .list-group {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .list-group,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .list-group {
   --bs-list-group-bg: transparent;
   --bs-list-group-color: var(--tg-text);
   --bs-list-group-border-color: transparent;
   gap: 0;
 }
 
-html[data-theme="telegram"] .chat-sidebar .list-group-item,
-html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .list-group-item,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .list-group-item {
   display: flex;
   align-items: center;
   gap: 0.625rem;
@@ -740,20 +858,20 @@ html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item {
   transition: background-color 0.15s ease;
 }
 
-html[data-theme="telegram"] .chat-sidebar .list-group-item:hover,
-html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item:hover {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .list-group-item:hover,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .list-group-item:hover {
   color: var(--tg-text) !important;
   background: var(--tg-chat-hover) !important;
 }
 
-/* Selected chat: the solid blue row from Web A's light theme. */
-html[data-theme="telegram"] .chat-sidebar .list-group-item.bg-secondary,
-html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item.bg-secondary {
+/* Selected chat: the solid primary row from Web A. */
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .list-group-item.bg-secondary,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .list-group-item.bg-secondary {
   color: #ffffff !important;
   background: var(--tg-chat-active) !important;
 }
 
-html[data-theme="telegram"] .chat-avatar {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-avatar {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
@@ -763,44 +881,44 @@ html[data-theme="telegram"] .chat-avatar {
   border-radius: 50%;
 }
 
-html[data-theme="telegram"] .chat-avatar svg {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-avatar svg {
   width: 56%;
   height: 56%;
   fill: currentColor;
 }
 
 /* Web A's peer-color palette (util/theme.ts updatePeerColors). */
-html[data-theme="telegram"] .chat-avatar-default {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-avatar-default {
   background-color: #5caffa;
 }
 
-html[data-theme="telegram"] .chat-avatar-grammar {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-avatar-grammar {
   background-color: #6c61df;
 }
 
-html[data-theme="telegram"] .chat-avatar-practical {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-avatar-practical {
   background-color: #46ba43;
 }
 
-html[data-theme="telegram"] .chat-avatar-random {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-avatar-random {
   background-color: #f68136;
 }
 
 /* Chat-list avatars are Web A's 3.375rem "large" peer avatar. */
-html[data-theme="telegram"] .chat-row-avatar {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-row-avatar {
   width: 3.375rem;
   height: 3.375rem;
   margin-right: 0;
 }
 
-html[data-theme="telegram"] .chat-row-text {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-row-text {
   min-width: 0;
   flex: 1 1 auto;
   margin-right: 0 !important;
   line-height: 1.25;
 }
 
-html[data-theme="telegram"] .chat-row-title {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-row-title {
   overflow: hidden;
   color: inherit;
   font-size: 1rem;
@@ -810,7 +928,7 @@ html[data-theme="telegram"] .chat-row-title {
   white-space: nowrap;
 }
 
-html[data-theme="telegram"] .chat-row-mode-label {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-row-mode-label {
   display: block;
   overflow: hidden;
   margin-top: 0.125rem;
@@ -821,15 +939,15 @@ html[data-theme="telegram"] .chat-row-mode-label {
   white-space: nowrap;
 }
 
-html[data-theme="telegram"] .chat-sidebar .list-group-item.bg-secondary .chat-row-mode-label,
-html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item.bg-secondary .chat-row-mode-label {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .list-group-item.bg-secondary .chat-row-mode-label,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .list-group-item.bg-secondary .chat-row-mode-label {
   color: rgba(255, 255, 255, 0.85);
 }
 
 /* The row's delete action only appears while the row is hovered, the way
    Web A reveals per-chat actions from the row itself. */
-html[data-theme="telegram"] .chat-sidebar .list-group-item .btn-link,
-html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item .btn-link {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .list-group-item .btn-link,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .list-group-item .btn-link {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -844,41 +962,41 @@ html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item .btn-link {
   transition: opacity 0.12s ease, background-color 0.12s ease;
 }
 
-html[data-theme="telegram"] .chat-sidebar .list-group-item:hover .btn-link,
-html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item:hover .btn-link,
-html[data-theme="telegram"] .chat-sidebar .list-group-item .btn-link:focus-visible {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .list-group-item:hover .btn-link,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .list-group-item:hover .btn-link,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .list-group-item .btn-link:focus-visible {
   opacity: 1;
 }
 
-html[data-theme="telegram"] .chat-sidebar .list-group-item .btn-link:hover,
-html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item .btn-link:hover {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .list-group-item .btn-link:hover,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .list-group-item .btn-link:hover {
   color: var(--tg-text) !important;
   background: rgba(0, 0, 0, 0.06);
 }
 
-html[data-theme="telegram"] .chat-sidebar .list-group-item.bg-secondary .btn-link,
-html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item.bg-secondary .btn-link {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .list-group-item.bg-secondary .btn-link,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .list-group-item.bg-secondary .btn-link {
   color: rgba(255, 255, 255, 0.8) !important;
 }
 
-html[data-theme="telegram"] .chat-sidebar .list-group-item.bg-secondary .btn-link:hover,
-html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item.bg-secondary .btn-link:hover {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .list-group-item.bg-secondary .btn-link:hover,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .list-group-item.bg-secondary .btn-link:hover {
   color: #ffffff !important;
   background: rgba(255, 255, 255, 0.16);
 }
 
 /* Touch screens cannot hover: keep the delete action visible. */
 @media (hover: none), (pointer: coarse) {
-  html[data-theme="telegram"] .chat-sidebar .list-group-item .btn-link,
-  html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item .btn-link {
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .list-group-item .btn-link,
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .list-group-item .btn-link {
     opacity: 1;
   }
 }
 
-html[data-theme="telegram"] .chat-sidebar .sidebar-loading,
-html[data-theme="telegram"] .chat-sidebar .text-secondary,
-html[data-theme="telegram"] .chat-mobile-sidebar .sidebar-loading,
-html[data-theme="telegram"] .chat-mobile-sidebar .text-secondary {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .sidebar-loading,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .text-secondary,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .sidebar-loading,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .text-secondary {
   color: var(--tg-text-secondary) !important;
 }
 
@@ -889,11 +1007,11 @@ html[data-theme="telegram"] .chat-mobile-sidebar .text-secondary {
    exactly like the chat list does. The gap around that island is padding on
    the page rather than a margin on the pane: the pane is full height (h-100),
    so a margin would push it out of the viewport. */
-html[data-theme="telegram"] .chat-app-root.archive-page {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root.archive-page {
   padding: 1rem !important;
 }
 
-html[data-theme="telegram"] .chat-app-root > .archive-pane {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root > .archive-pane {
   position: relative;
   z-index: 1;
 
@@ -908,7 +1026,7 @@ html[data-theme="telegram"] .chat-app-root > .archive-pane {
 }
 
 /* The row's second line, Web A's secondary text under the chat title. */
-html[data-theme="telegram"] .archive-row-meta {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .archive-row-meta {
   overflow: hidden;
   margin-top: 0.125rem;
   color: var(--tg-text-secondary);
@@ -918,33 +1036,33 @@ html[data-theme="telegram"] .archive-row-meta {
   white-space: nowrap;
 }
 
-html[data-theme="telegram"] .archive-hint {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .archive-hint {
   color: var(--tg-text-secondary);
   font-size: 0.875rem;
   line-height: 1.35;
 }
 
-html[data-theme="telegram"] .archive-empty {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .archive-empty {
   color: var(--tg-text-secondary);
 }
 
-html[data-theme="telegram"] .chat-archive-count {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-archive-count {
   color: var(--tg-text-secondary);
   background: transparent;
   font-size: 0.875rem;
 }
 
 /* The archive header: a back arrow to the chats and the name of the page. */
-html[data-theme="telegram"] .chat-sidebar .chat-archive-bar,
-html[data-theme="telegram"] .chat-mobile-sidebar .chat-archive-bar {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .chat-archive-bar,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .chat-archive-bar {
   padding: 0.5rem 0.75rem !important;
   border-bottom: 0 !important;
   color: var(--tg-text);
   font-family: var(--tg-font);
 }
 
-html[data-theme="telegram"] .chat-sidebar .chat-archive-back,
-html[data-theme="telegram"] .chat-mobile-sidebar .chat-archive-back {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .chat-archive-back,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .chat-archive-back {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -954,42 +1072,42 @@ html[data-theme="telegram"] .chat-mobile-sidebar .chat-archive-back {
   border-radius: 50%;
 }
 
-html[data-theme="telegram"] .chat-sidebar .chat-archive-back:hover,
-html[data-theme="telegram"] .chat-mobile-sidebar .chat-archive-back:hover {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .chat-archive-back:hover,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .chat-archive-back:hover {
   color: var(--tg-text);
   background: var(--tg-chat-hover);
 }
 
-html[data-theme="telegram"] .chat-archive-title {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-archive-title {
   color: var(--tg-text);
   font-size: 1rem;
   font-weight: 500;
 }
 
 /* The archive / unarchive button on a chat row. */
-html[data-theme="telegram"] .chat-sidebar .list-group-item .chat-row-action svg,
-html[data-theme="telegram"] .chat-mobile-sidebar .list-group-item .chat-row-action svg {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .list-group-item .chat-row-action svg,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .list-group-item .chat-row-action svg {
   width: 1.25rem;
   height: 1.25rem;
   fill: currentColor;
 }
 
 /* The Archived chats button inside the Settings dialog. */
-html[data-theme="telegram"] .settings-archive-icon {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .settings-archive-icon {
   width: 1.25rem;
   height: 1.25rem;
   fill: currentColor;
 }
 
 /* ---- Settings row, a Web A sidebar menu entry ---- */
-html[data-theme="telegram"] .chat-sidebar > .border-top,
-html[data-theme="telegram"] .chat-mobile-sidebar .chat-sidebar > .border-top {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar > .border-top,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .chat-sidebar > .border-top {
   padding: 0.25rem 4.75rem 0.5rem 0.5rem !important;
   border-top: 0 !important;
 }
 
-html[data-theme="telegram"] .chat-sidebar > .border-top .btn-dark,
-html[data-theme="telegram"] .chat-mobile-sidebar .chat-sidebar > .border-top .btn-dark {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar > .border-top .btn-dark,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .chat-sidebar > .border-top .btn-dark {
   justify-content: flex-start;
   gap: 0.75rem;
   width: 100%;
@@ -1002,14 +1120,14 @@ html[data-theme="telegram"] .chat-mobile-sidebar .chat-sidebar > .border-top .bt
   font-weight: 500;
 }
 
-html[data-theme="telegram"] .chat-sidebar > .border-top .btn-dark:hover:not(:disabled),
-html[data-theme="telegram"] .chat-mobile-sidebar .chat-sidebar > .border-top .btn-dark:hover:not(:disabled) {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar > .border-top .btn-dark:hover:not(:disabled),
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .chat-sidebar > .border-top .btn-dark:hover:not(:disabled) {
   color: var(--tg-text) !important;
   background: var(--tg-chat-hover);
 }
 
 /* ---- Mobile drawer (Offcanvas) ---- */
-html[data-theme="telegram"] .offcanvas.chat-mobile-sidebar {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .offcanvas.chat-mobile-sidebar {
   width: min(26.5rem, 100vw) !important;
   max-width: 100vw;
   color: var(--tg-text) !important;
@@ -1018,47 +1136,47 @@ html[data-theme="telegram"] .offcanvas.chat-mobile-sidebar {
   border-radius: 0 var(--tg-radius-island) var(--tg-radius-island) 0;
 }
 
-html[data-theme="telegram"] .offcanvas.chat-mobile-sidebar .offcanvas-header {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .offcanvas.chat-mobile-sidebar .offcanvas-header {
   height: 4rem;
   padding: 0.5rem 0.8125rem;
   border-bottom: 0;
 }
 
-html[data-theme="telegram"] .offcanvas.chat-mobile-sidebar .offcanvas-title {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .offcanvas.chat-mobile-sidebar .offcanvas-title {
   color: var(--tg-text);
   font-size: 1.25rem;
   font-weight: 500;
 }
 
-html[data-theme="telegram"] .offcanvas.chat-mobile-sidebar .btn-close {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .offcanvas.chat-mobile-sidebar .btn-close {
   padding: 0.5rem;
   border-radius: 50%;
   filter: none;
   opacity: 0.5;
 }
 
-html[data-theme="telegram"] .offcanvas.chat-mobile-sidebar .btn-close:hover {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .offcanvas.chat-mobile-sidebar .btn-close:hover {
   background-color: var(--tg-chat-hover);
   opacity: 0.8;
 }
 
 /* The drawer header already carries the title: no second heading inside. */
-html[data-theme="telegram"] .offcanvas.chat-mobile-sidebar .chat-sidebar-header {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .offcanvas.chat-mobile-sidebar .chat-sidebar-header {
   height: 0;
   padding: 0 !important;
   border: 0 !important;
 }
 
-html[data-theme="telegram"] .offcanvas.chat-mobile-sidebar .chat-sidebar-heading {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .offcanvas.chat-mobile-sidebar .chat-sidebar-heading {
   display: none;
 }
 
-html[data-theme="telegram"] .offcanvas.chat-mobile-sidebar .chat-new-chat.btn {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .offcanvas.chat-mobile-sidebar .chat-new-chat.btn {
   bottom: calc(1rem + env(safe-area-inset-bottom));
 }
 
 @media (max-width: 600px) {
-  html[data-theme="telegram"] .offcanvas.chat-mobile-sidebar {
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .offcanvas.chat-mobile-sidebar {
     border-radius: 0;
   }
 }
@@ -1066,9 +1184,9 @@ html[data-theme="telegram"] .offcanvas.chat-mobile-sidebar .chat-new-chat.btn {
 /* ==================================================================== */
 /* FLOATING CONTACT HEADER (Web A MiddleHeader)                         */
 /* ==================================================================== */
-/* A white pill: 2rem radius, 3rem high, up to 45.5rem wide, inset 1rem from
+/* A floating pill: 2rem radius, 3rem high, up to 45.5rem wide, inset 1rem from
    the pane edges, floating over the wallpaper with the pane shadow. */
-html[data-theme="telegram"] .chat-app-root .chat-header {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-header {
   position: absolute;
   z-index: 5;
   top: var(--tg-middle-panel-padding);
@@ -1093,18 +1211,18 @@ html[data-theme="telegram"] .chat-app-root .chat-header {
 }
 
 /* Web A's ChatInfo avatar is 2.5rem with a 0.625rem gap. */
-html[data-theme="telegram"] .chat-app-root .chat-header-avatar {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-header-avatar {
   width: 2.5rem;
   height: 2.5rem;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-header-text {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-header-text {
   min-width: 0;
   flex: 1 1 auto;
   line-height: 1.25;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-header-title {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-header-title {
   overflow: hidden;
   color: var(--tg-text);
   font-size: 1.125rem;
@@ -1114,7 +1232,7 @@ html[data-theme="telegram"] .chat-app-root .chat-header-title {
   white-space: nowrap;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-header-status {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-header-status {
   overflow: hidden;
   color: var(--tg-text-secondary);
   font-size: 0.875rem;
@@ -1125,7 +1243,7 @@ html[data-theme="telegram"] .chat-app-root .chat-header-status {
 
 /* ---- Mobile: the header island is the top bar, and the existing Menu
    button becomes the round navigation icon inside its left end. ---- */
-html[data-theme="telegram"] .chat-app-root .chat-mobile-bar {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-mobile-bar {
   position: absolute;
   z-index: 6;
   top: calc(0.5rem + 0.25rem);
@@ -1142,7 +1260,7 @@ html[data-theme="telegram"] .chat-app-root .chat-mobile-bar {
   border: 0 !important;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-mobile-bar .btn-outline-dark {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-mobile-bar .btn-outline-dark {
   width: 2.5rem;
   height: 2.5rem;
   padding: 0 !important;
@@ -1155,7 +1273,7 @@ html[data-theme="telegram"] .chat-app-root .chat-mobile-bar .btn-outline-dark {
   font-size: 0;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-mobile-bar .btn-outline-dark::before {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-mobile-bar .btn-outline-dark::before {
   content: "";
   width: 1.125rem;
   height: 0.125rem;
@@ -1164,17 +1282,17 @@ html[data-theme="telegram"] .chat-app-root .chat-mobile-bar .btn-outline-dark::b
   box-shadow: 0 -0.375rem 0 currentColor, 0 0.375rem 0 currentColor;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-mobile-bar .btn-outline-dark:hover:not(:disabled) {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-mobile-bar .btn-outline-dark:hover:not(:disabled) {
   color: var(--tg-text);
   background: var(--tg-chat-hover);
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-mobile-bar .fw-bold {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-mobile-bar .fw-bold {
   display: none;
 }
 
 @media (max-width: 767.98px) {
-  html[data-theme="telegram"] .chat-app-root .chat-header {
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-header {
     top: 0.5rem;
     width: calc(100% - 1rem);
     height: 3.5rem;
@@ -1183,20 +1301,20 @@ html[data-theme="telegram"] .chat-app-root .chat-mobile-bar .fw-bold {
     border-radius: var(--tg-radius-header);
   }
 
-  html[data-theme="telegram"] .chat-app-root .chat-header-title {
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-header-title {
     font-size: 1.125rem;
     font-weight: 500;
     line-height: 1.375rem;
   }
 
-  html[data-theme="telegram"] .chat-app-root .chat-header-status {
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-header-status {
     font-size: 0.8125rem;
     line-height: 1.0625rem;
   }
 }
 
 @media (min-width: 768px) {
-  html[data-theme="telegram"] .chat-app-root .chat-mobile-bar {
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-mobile-bar {
     display: none !important;
   }
 }
@@ -1206,7 +1324,7 @@ html[data-theme="telegram"] .chat-app-root .chat-mobile-bar .fw-bold {
 /* ==================================================================== */
 /* The list scrolls under the header island; Web A fades content out toward
    the island with a top mask instead of clipping it. */
-html[data-theme="telegram"] .chat-app-root .chat-messages {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-messages {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -1234,7 +1352,7 @@ html[data-theme="telegram"] .chat-app-root .chat-messages {
 }
 
 @media (max-width: 767.98px) {
-  html[data-theme="telegram"] .chat-app-root .chat-messages {
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-messages {
     padding-top: 4.75rem !important;
     -webkit-mask-image: linear-gradient(
       to bottom,
@@ -1257,14 +1375,14 @@ html[data-theme="telegram"] .chat-app-root .chat-messages {
   }
 }
 
-html[data-theme="telegram"] .chat-app-root .conversation-rows {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .conversation-rows {
   width: 100%;
   margin-top: auto;
   padding-top: 0.375rem;
 }
 
 /* Empty chat: Web A shows a translucent dark service pill, not a headline. */
-html[data-theme="telegram"] .chat-app-root .chat-messages > .h-100 > h3 {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-messages > .h-100 > h3 {
   max-width: 26rem;
   margin: 0;
   padding: 0.3125rem 0.625rem;
@@ -1279,13 +1397,13 @@ html[data-theme="telegram"] .chat-app-root .chat-messages > .h-100 > h3 {
   backdrop-filter: blur(4px);
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-messages > .h-100 > h3.text-muted {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-messages > .h-100 > h3.text-muted {
   color: #ffffff !important;
 }
 
 /* While the saved mode is still resolving the heading is empty: don't paint
    an empty service pill. */
-html[data-theme="telegram"] .chat-app-root .chat-messages > .h-100 > h3:empty {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-messages > .h-100 > h3:empty {
   display: none;
 }
 
@@ -1294,24 +1412,24 @@ html[data-theme="telegram"] .chat-app-root .chat-messages > .h-100 > h3:empty {
 /* ==================================================================== */
 /* No turn bands: every message is a rounded bubble on the wallpaper, as in
    Web A (0.9375rem radius, 1px/2px soft shadow). */
-html[data-theme="telegram"] .chat-app-root .message-row,
-html[data-theme="telegram"] .chat-app-root .message-row-user,
-html[data-theme="telegram"] .chat-app-root .message-row-assistant {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-user,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-assistant {
   background: transparent;
 }
 
-html[data-theme="telegram"] .chat-app-root .message-row + .message-row {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row + .message-row {
   margin-top: 0.375rem;
 }
 
 /* Consecutive messages from the same side are one visual group in Web A:
    tighter gap, small adjoining corners and no tail until the last bubble. */
-html[data-theme="telegram"] .chat-app-root .message-row-user + .message-row-user,
-html[data-theme="telegram"] .chat-app-root .message-row-assistant + .message-row-assistant {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-user + .message-row-user,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-assistant + .message-row-assistant {
   margin-top: 0.1875rem;
 }
 
-html[data-theme="telegram"] .chat-app-root .message-row-inner {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-inner {
   display: flex;
   width: 100%;
   max-width: var(--tg-messages-container-width);
@@ -1324,21 +1442,21 @@ html[data-theme="telegram"] .chat-app-root .message-row-inner {
 /* Web A thins the inline padding to 0.5rem on phones; the appendix tail
    uses exactly that gutter, so the fin just touches the screen edge. */
 @media (max-width: 600px) {
-  html[data-theme="telegram"] .chat-app-root .message-row-inner {
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-inner {
     padding-right: 0.5rem;
     padding-left: 0.5rem;
   }
 }
 
-html[data-theme="telegram"] .chat-app-root .message-row-assistant .message-row-inner {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-assistant .message-row-inner {
   justify-content: flex-start;
 }
 
-html[data-theme="telegram"] .chat-app-root .message-row-user .message-row-inner {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-user .message-row-inner {
   justify-content: flex-end;
 }
 
-html[data-theme="telegram"] .chat-app-root .message-card {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-card {
   position: relative;
   flex: 0 1 auto;
   max-width: min(88%, 29rem);
@@ -1348,46 +1466,46 @@ html[data-theme="telegram"] .chat-app-root .message-card {
 }
 
 @media (min-width: 1921px) {
-  html[data-theme="telegram"] .chat-app-root .message-card {
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-card {
     max-width: min(88%, calc(30vw - 1rem));
   }
 }
 
-html[data-theme="telegram"] .chat-app-root .message-card-assistant,
-html[data-theme="telegram"] .chat-app-root .message-row-assistant .message-card {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-card-assistant,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-assistant .message-card {
   color: var(--tg-in-text);
   background: var(--tg-in-bg) !important;
   border-radius: var(--tg-radius-messages) !important;
 }
 
-html[data-theme="telegram"] .chat-app-root .message-card-user,
-html[data-theme="telegram"] .chat-app-root .message-row-user .message-card {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-card-user,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-user .message-card {
   color: var(--tg-out-text);
   background: var(--tg-out-bg) !important;
   border-radius: var(--tg-radius-messages) !important;
 }
 
 /* Grouped corners (0.375rem, the small message radius). */
-html[data-theme="telegram"] .chat-app-root .message-row-assistant:has(+ .message-row-assistant) .message-card {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-assistant:has(+ .message-row-assistant) .message-card {
   border-bottom-left-radius: var(--tg-radius-messages-small) !important;
 }
 
-html[data-theme="telegram"] .chat-app-root .message-row-assistant + .message-row-assistant .message-card {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-assistant + .message-row-assistant .message-card {
   border-top-left-radius: var(--tg-radius-messages-small) !important;
 }
 
-html[data-theme="telegram"] .chat-app-root .message-row-user:has(+ .message-row-user) .message-card {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-user:has(+ .message-row-user) .message-card {
   border-bottom-right-radius: var(--tg-radius-messages-small) !important;
 }
 
-html[data-theme="telegram"] .chat-app-root .message-row-user + .message-row-user .message-card {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-user + .message-row-user .message-card {
   border-top-right-radius: var(--tg-radius-messages-small) !important;
 }
 
 /* Bubble tail: the 9x18 fin Web A draws at the bottom outer corner. The svg
    sits at `bottom: -1px` (its 9x20 canvas is clipped to the last 18px), which
    is what makes the fin's flat bottom line up with the bubble's edge. */
-html[data-theme="telegram"] .chat-app-root .message-card::after {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-card::after {
   content: "";
   position: absolute;
   bottom: -1px;
@@ -1405,11 +1523,11 @@ html[data-theme="telegram"] .chat-app-root .message-card::after {
   pointer-events: none;
 }
 
-html[data-theme="telegram"] .chat-app-root .message-row-assistant .message-card::after {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-assistant .message-card::after {
   left: -0.5rem;
 }
 
-html[data-theme="telegram"] .chat-app-root .message-row-user .message-card::after {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-user .message-card::after {
   right: -0.5rem;
   background-color: var(--tg-out-bg);
   -webkit-mask-image: var(--tg-tail-out);
@@ -1417,24 +1535,24 @@ html[data-theme="telegram"] .chat-app-root .message-row-user .message-card::afte
 }
 
 /* Only the last bubble of a group carries the tail. */
-html[data-theme="telegram"] .chat-app-root .message-row-assistant:has(+ .message-row-assistant) .message-card::after,
-html[data-theme="telegram"] .chat-app-root .message-row-user:has(+ .message-row-user) .message-card::after {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-assistant:has(+ .message-row-assistant) .message-card::after,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-user:has(+ .message-row-user) .message-card::after {
   display: none;
 }
 
 /* The appendix replaces the corner radius on the tail side (Web A sets
    `border-bottom-*-radius: 0` on `.has-appendix`), so the fin flows out of
    the bubble instead of hanging off a rounded corner. */
-html[data-theme="telegram"] .chat-app-root .message-row-assistant:not(:has(+ .message-row-assistant)) .message-card {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-assistant:not(:has(+ .message-row-assistant)) .message-card {
   border-bottom-left-radius: 0 !important;
 }
 
-html[data-theme="telegram"] .chat-app-root .message-row-user:not(:has(+ .message-row-user)) .message-card {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-user:not(:has(+ .message-row-user)) .message-card {
   border-bottom-right-radius: 0 !important;
 }
 
-html[data-theme="telegram"] .chat-app-root .message-card .card-body,
-html[data-theme="telegram"] .chat-app-root .message-card > .card-body {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-card .card-body,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-card > .card-body {
   padding: 0.3125rem 0.5rem 0.375rem !important;
   color: inherit;
   background: transparent;
@@ -1446,7 +1564,7 @@ html[data-theme="telegram"] .chat-app-root .message-card > .card-body {
 
 /* Sender name: Web A's 15px medium name in the theme's chat-username color,
    tucked inside the bubble. Own messages carry no name. */
-html[data-theme="telegram"] .chat-app-root .message-card .message-header {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-card .message-header {
   position: static;
   display: flex;
   flex-wrap: wrap;
@@ -1460,11 +1578,11 @@ html[data-theme="telegram"] .chat-app-root .message-card .message-header {
   box-shadow: none !important;
 }
 
-html[data-theme="telegram"] .chat-app-root .message-row-user .message-header {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-user .message-header {
   display: none !important;
 }
 
-html[data-theme="telegram"] .chat-app-root .message-header strong {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-header strong {
   flex-shrink: 1;
   overflow: hidden;
   padding: 0;
@@ -1480,12 +1598,12 @@ html[data-theme="telegram"] .chat-app-root .message-header strong {
 }
 
 /* Message actions live in the context menu, as in Web A. */
-html[data-theme="telegram"] .chat-app-root .message-actions {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-actions {
   display: none !important;
 }
 
 @media (hover: none), (pointer: coarse) {
-  html[data-theme="telegram"] .chat-app-root .copy-code-btn {
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .copy-code-btn {
     opacity: 1 !important;
   }
 }
@@ -1493,7 +1611,7 @@ html[data-theme="telegram"] .chat-app-root .message-actions {
 /* ==================================================================== */
 /* BUBBLE METADATA (time + own status)                                  */
 /* ==================================================================== */
-html[data-theme="telegram"] .chat-app-root .message-time {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-time {
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -1506,12 +1624,12 @@ html[data-theme="telegram"] .chat-app-root .message-time {
   text-align: right;
 }
 
-html[data-theme="telegram"] .chat-app-root .message-row-user .message-time {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-user .message-time {
   color: var(--tg-out-meta);
 }
 
 /* The green double check Web A shows on sent messages. */
-html[data-theme="telegram"] .chat-app-root .message-row-user .message-time::before {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-user .message-time::before {
   content: "\2713\2713";
   flex: 0 0 auto;
   color: var(--tg-out-accent);
@@ -1522,82 +1640,82 @@ html[data-theme="telegram"] .chat-app-root .message-row-user .message-time::befo
 /* ==================================================================== */
 /* MARKDOWN                                                             */
 /* ==================================================================== */
-html[data-theme="telegram"] .chat-app-root .markdown-body {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body {
   width: auto;
   color: var(--tg-in-text);
   font-size: 1rem !important;
   line-height: 1.3125;
 }
 
-html[data-theme="telegram"] .chat-app-root .message-row-user .markdown-body {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-user .markdown-body {
   color: var(--tg-out-text);
 }
 
-html[data-theme="telegram"] .chat-app-root .markdown-body > *:first-child {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body > *:first-child {
   margin-top: 0;
 }
 
-html[data-theme="telegram"] .chat-app-root .markdown-body > *:last-child {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body > *:last-child {
   margin-bottom: 0;
 }
 
-html[data-theme="telegram"] .chat-app-root .markdown-body p {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body p {
   margin-bottom: 0.3125rem;
 }
 
-html[data-theme="telegram"] .chat-app-root .markdown-body h1,
-html[data-theme="telegram"] .chat-app-root .markdown-body h2,
-html[data-theme="telegram"] .chat-app-root .markdown-body h3,
-html[data-theme="telegram"] .chat-app-root .markdown-body h4,
-html[data-theme="telegram"] .chat-app-root .markdown-body h5,
-html[data-theme="telegram"] .chat-app-root .markdown-body h6 {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body h1,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body h2,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body h3,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body h4,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body h5,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body h6 {
   margin: 0.75rem 0 0.3125rem;
   color: inherit;
   font-weight: 600;
   line-height: 1.3;
 }
 
-html[data-theme="telegram"] .chat-app-root .markdown-body h1 {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body h1 {
   font-size: 1.25rem;
 }
 
-html[data-theme="telegram"] .chat-app-root .markdown-body h2 {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body h2 {
   font-size: 1.125rem;
 }
 
-html[data-theme="telegram"] .chat-app-root .markdown-body h3,
-html[data-theme="telegram"] .chat-app-root .markdown-body h4,
-html[data-theme="telegram"] .chat-app-root .markdown-body h5,
-html[data-theme="telegram"] .chat-app-root .markdown-body h6 {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body h3,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body h4,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body h5,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body h6 {
   font-size: 1rem;
 }
 
-html[data-theme="telegram"] .chat-app-root .markdown-body ul,
-html[data-theme="telegram"] .chat-app-root .markdown-body ol {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body ul,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body ol {
   margin-bottom: 0.3125rem;
   padding-left: 1.25rem;
 }
 
-html[data-theme="telegram"] .chat-app-root .markdown-body li {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body li {
   margin-bottom: 0.125rem;
 }
 
 /* Links: blue, never underlined at rest; underline on hover. Outgoing
    bubbles use the green outbox accent. */
-html[data-theme="telegram"] .chat-app-root .markdown-body a {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body a {
   color: var(--tg-link);
   text-decoration: none;
 }
 
-html[data-theme="telegram"] .chat-app-root .message-row-user .markdown-body a {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-user .markdown-body a {
   color: var(--tg-out-link);
 }
 
-html[data-theme="telegram"] .chat-app-root .markdown-body a:hover {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body a:hover {
   text-decoration: underline;
 }
 
-html[data-theme="telegram"] .chat-app-root .markdown-body blockquote {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body blockquote {
   margin: 0.25rem 0 0.375rem;
   padding: 0.125rem 0.5rem;
   background: var(--tg-primary-tint);
@@ -1605,18 +1723,18 @@ html[data-theme="telegram"] .chat-app-root .markdown-body blockquote {
   border-radius: 0.25rem;
 }
 
-html[data-theme="telegram"] .chat-app-root .message-row-user .markdown-body blockquote {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-user .markdown-body blockquote {
   background: rgba(63, 140, 0, 0.08);
   border-left-color: var(--tg-out-accent);
 }
 
-html[data-theme="telegram"] .chat-app-root .markdown-body hr {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body hr {
   margin: 0.75rem 0;
   border: 0;
   border-top: 1px solid rgba(0, 0, 0, 0.1);
 }
 
-html[data-theme="telegram"] .chat-app-root .markdown-body code {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body code {
   padding: 0.0625rem 0.25rem;
   color: var(--tg-code);
   background: var(--tg-code-bg);
@@ -1626,12 +1744,12 @@ html[data-theme="telegram"] .chat-app-root .markdown-body code {
   font-size: 0.875em;
 }
 
-html[data-theme="telegram"] .chat-app-root .message-row-user .markdown-body code {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-user .markdown-body code {
   color: var(--tg-code-own);
 }
 
 /* Code blocks: Web A's monospace message block (soft gray rounded panel). */
-html[data-theme="telegram"] .chat-app-root .markdown-body pre {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body pre {
   margin: 0.25rem 0;
   padding: 0.5rem 0.625rem;
   color: inherit;
@@ -1643,7 +1761,7 @@ html[data-theme="telegram"] .chat-app-root .markdown-body pre {
   line-height: 1.5;
 }
 
-html[data-theme="telegram"] .chat-app-root .markdown-body pre code {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body pre code {
   padding: 0;
   color: inherit;
   background: transparent;
@@ -1652,7 +1770,7 @@ html[data-theme="telegram"] .chat-app-root .markdown-body pre code {
 }
 
 /* The copy button rides on the code panel and fades in with the pointer. */
-html[data-theme="telegram"] .chat-app-root .copy-code-btn {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .copy-code-btn {
   top: 0.25rem !important;
   right: 0.25rem !important;
   z-index: 2;
@@ -1668,21 +1786,21 @@ html[data-theme="telegram"] .chat-app-root .copy-code-btn {
   transition: opacity 0.12s ease;
 }
 
-html[data-theme="telegram"] .chat-app-root .position-relative:hover > .copy-code-btn,
-html[data-theme="telegram"] .chat-app-root .copy-code-btn:focus-visible {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .position-relative:hover > .copy-code-btn,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .copy-code-btn:focus-visible {
   opacity: 1 !important;
 }
 
-html[data-theme="telegram"] .chat-app-root .copy-code-btn:hover {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .copy-code-btn:hover {
   color: var(--tg-primary) !important;
   background: #ffffff !important;
 }
 
-html[data-theme="telegram"] .chat-app-root .markdown-body img {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body img {
   border-radius: 0.5rem;
 }
 
-html[data-theme="telegram"] .chat-app-root .markdown-body table {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body table {
   margin-bottom: 0.375rem;
   overflow: hidden;
   border-collapse: collapse;
@@ -1690,13 +1808,13 @@ html[data-theme="telegram"] .chat-app-root .markdown-body table {
   font-size: 0.9375rem;
 }
 
-html[data-theme="telegram"] .chat-app-root .markdown-body th,
-html[data-theme="telegram"] .chat-app-root .markdown-body td {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body th,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body td {
   padding: 0.25rem 0.5rem;
   border: 1px solid rgba(0, 0, 0, 0.1);
 }
 
-html[data-theme="telegram"] .chat-app-root .markdown-body th {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body th {
   color: inherit;
   background: rgba(0, 0, 0, 0.05);
   font-size: 0.875rem;
@@ -1704,7 +1822,7 @@ html[data-theme="telegram"] .chat-app-root .markdown-body th {
 }
 
 /* Edit-in-place controls inside a bubble. */
-html[data-theme="telegram"] .chat-app-root .message-card .form-control {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-card .form-control {
   color: var(--tg-text);
   background: var(--tg-background);
   border: 1px solid var(--tg-borders);
@@ -1719,20 +1837,20 @@ html[data-theme="telegram"] .chat-app-root .message-card .form-control {
 /* Web A's composer: a white pill (0.9375rem radius, squared bottom-right
    corner) with the footer shadow, and a separate 3rem round blue send
    button beside it — where the wallpaper, not a bar, is underneath. */
-html[data-theme="telegram"] .chat-app-root .chat-composer-shell {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-composer-shell {
   flex: 0 0 auto;
   padding: 0 0 1rem !important;
   background: transparent !important;
   border-top: 0 !important;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-composer-shell > .container {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-composer-shell > .container {
   width: 100%;
   max-width: var(--tg-messages-container-width) !important;
   padding: 0 1rem !important;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-composer-shell .input-group {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-composer-shell .input-group {
   display: flex;
   flex-wrap: nowrap;
   align-items: flex-end;
@@ -1743,7 +1861,7 @@ html[data-theme="telegram"] .chat-app-root .chat-composer-shell .input-group {
   box-shadow: none;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-composer-shell .input-group > .form-control {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-composer-shell .input-group > .form-control {
   min-height: var(--tg-composer-height);
   padding: 0.75rem 1rem;
 
@@ -1757,11 +1875,11 @@ html[data-theme="telegram"] .chat-app-root .chat-composer-shell .input-group > .
   line-height: 1.25rem;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-composer-shell .input-group > .form-control::placeholder {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-composer-shell .input-group > .form-control::placeholder {
   color: var(--tg-text-placeholder);
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-composer-shell .input-group > .form-control:focus {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-composer-shell .input-group > .form-control:focus {
   background: var(--tg-background);
   border: 0 !important;
   box-shadow: var(--tg-shadow-footer) !important;
@@ -1771,7 +1889,7 @@ html[data-theme="telegram"] .chat-app-root .chat-composer-shell .input-group > .
 /* Telegram's composer uses a compact round send action instead of a labeled
    form button. Keep the text label in the DOM, but show a crisp SVG plane in
    this theme so it scales cleanly and inherits the button's white foreground. */
-html[data-theme="telegram"] .chat-app-root .chat-composer-shell .input-group > .chat-send-button {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-composer-shell .input-group > .chat-send-button {
   flex: 0 0 var(--tg-composer-height);
   width: var(--tg-composer-height);
   min-width: var(--tg-composer-height);
@@ -1788,11 +1906,11 @@ html[data-theme="telegram"] .chat-app-root .chat-composer-shell .input-group > .
   transition: background-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-composer-shell .chat-send-label {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-composer-shell .chat-send-label {
   display: none;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-composer-shell .chat-send-icon {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-composer-shell .chat-send-icon {
   display: block;
   flex: 0 0 auto;
   width: 1.5rem;
@@ -1800,24 +1918,24 @@ html[data-theme="telegram"] .chat-app-root .chat-composer-shell .chat-send-icon 
   transition: transform 0.16s ease;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-composer-shell .chat-send-button:hover:not(:disabled) {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-composer-shell .chat-send-button:hover:not(:disabled) {
   color: #ffffff !important;
   background-color: var(--tg-primary-shade);
   box-shadow: 0 4px 11px rgba(43, 121, 198, 0.34);
   transform: translateY(-1px);
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-composer-shell .chat-send-button:hover:not(:disabled) .chat-send-icon {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-composer-shell .chat-send-button:hover:not(:disabled) .chat-send-icon {
   transform: translateX(1px);
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-composer-shell .chat-send-button:active:not(:disabled) {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-composer-shell .chat-send-button:active:not(:disabled) {
   background-color: var(--tg-primary-darker);
   box-shadow: 0 1px 3px rgba(43, 121, 198, 0.24);
   transform: scale(0.94);
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-composer-shell .chat-send-button:disabled {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-composer-shell .chat-send-button:disabled {
   color: #ffffff !important;
   background-color: #b8c2cc;
   background-image: none;
@@ -1828,7 +1946,7 @@ html[data-theme="telegram"] .chat-app-root .chat-composer-shell .chat-send-butto
 
 /* Service notices (conversation limit / read-only) become the dark
    translucent pills Telegram floats above the composer. */
-html[data-theme="telegram"] .chat-app-root .chat-composer-shell .alert {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-composer-shell .alert {
   margin-bottom: 0.5rem;
   padding: 0.4375rem 0.75rem;
   color: #ffffff;
@@ -1843,11 +1961,11 @@ html[data-theme="telegram"] .chat-app-root .chat-composer-shell .alert {
 }
 
 @media (max-width: 767.98px) {
-  html[data-theme="telegram"] .chat-app-root .chat-composer-shell {
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-composer-shell {
     padding-bottom: calc(0.5rem + env(safe-area-inset-bottom)) !important;
   }
 
-  html[data-theme="telegram"] .chat-app-root .chat-composer-shell > .container {
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-composer-shell > .container {
     padding: 0 0.5rem !important;
   }
 }
@@ -1855,12 +1973,12 @@ html[data-theme="telegram"] .chat-app-root .chat-composer-shell .alert {
 /* ==================================================================== */
 /* DIALOGS + FORMS                                                      */
 /* ==================================================================== */
-html[data-theme="telegram"] .modal-backdrop.show {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal-backdrop.show {
   opacity: 1;
   background-color: rgba(0, 0, 0, 0.25);
 }
 
-html[data-theme="telegram"] .modal-content {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal-content {
   color: var(--tg-text);
   background: var(--tg-background);
   border: 0;
@@ -1869,41 +1987,41 @@ html[data-theme="telegram"] .modal-content {
   overflow: hidden;
 }
 
-html[data-theme="telegram"] .modal-header {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal-header {
   padding: 1.25rem 1.5rem 0.5rem;
   background: transparent;
   border-bottom: 0;
 }
 
-html[data-theme="telegram"] .modal-title {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal-title {
   font-size: 1.25rem;
   font-weight: 500;
   line-height: 1.5;
 }
 
-html[data-theme="telegram"] .modal-body {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal-body {
   padding: 0.5rem 1.5rem 1rem;
   color: var(--tg-text);
   font-size: 1rem;
   line-height: 1.5;
 }
 
-html[data-theme="telegram"] .modal-footer {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal-footer {
   gap: 0.5rem;
   padding: 0.5rem 1.5rem 1.5rem;
   background: transparent;
   border-top: 0;
 }
 
-html[data-theme="telegram"] .modal .form-label {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .form-label {
   margin-bottom: 0.375rem;
   color: var(--tg-text-secondary);
   font-size: 0.875rem;
   font-weight: 500;
 }
 
-html[data-theme="telegram"] .modal .form-control,
-html[data-theme="telegram"] .modal .form-select {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .form-control,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .form-select {
   min-height: 3rem;
   padding: 0.6875rem 0.875rem;
   color: var(--tg-text);
@@ -1916,39 +2034,39 @@ html[data-theme="telegram"] .modal .form-select {
   transition: border-color 0.15s ease;
 }
 
-html[data-theme="telegram"] .modal .form-control:focus,
-html[data-theme="telegram"] .modal .form-select:focus {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .form-control:focus,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .form-select:focus {
   background-color: var(--tg-background);
   border-color: var(--tg-primary);
   box-shadow: none;
 }
 
-html[data-theme="telegram"] .modal .form-control::placeholder {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .form-control::placeholder {
   color: var(--tg-text-placeholder);
 }
 
-html[data-theme="telegram"] .modal .form-text,
-html[data-theme="telegram"] .modal .text-muted {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .form-text,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .text-muted {
   color: var(--tg-text-secondary) !important;
 }
 
-html[data-theme="telegram"] .modal .text-danger {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .text-danger {
   color: var(--tg-error) !important;
 }
 
-html[data-theme="telegram"] .modal .btn-close {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .btn-close {
   padding: 0.5rem;
   border-radius: 50%;
   opacity: 0.5;
 }
 
-html[data-theme="telegram"] .modal .btn-close:hover {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .btn-close:hover {
   background-color: var(--tg-background-secondary);
   opacity: 0.8;
 }
 
 /* The Mode dropdown behaves like a Web A form field. */
-html[data-theme="telegram"] .modal .dropdown-toggle.btn {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .dropdown-toggle.btn {
   justify-content: space-between;
   width: 100%;
   height: 3rem;
@@ -1962,12 +2080,12 @@ html[data-theme="telegram"] .modal .dropdown-toggle.btn {
   text-transform: none;
 }
 
-html[data-theme="telegram"] .modal .dropdown-toggle.btn:hover:not(:disabled) {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .dropdown-toggle.btn:hover:not(:disabled) {
   color: var(--tg-text);
   background: var(--tg-background);
 }
 
-html[data-theme="telegram"] .modal .dropdown-menu {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .dropdown-menu {
   padding: 0.5rem 0;
   background: var(--tg-background);
   border: 0;
@@ -1975,21 +2093,21 @@ html[data-theme="telegram"] .modal .dropdown-menu {
   box-shadow: var(--tg-shadow-menu);
 }
 
-html[data-theme="telegram"] .modal .dropdown-item {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .dropdown-item {
   padding: 0.75rem 1rem;
   color: var(--tg-text);
   font-size: 1rem;
   white-space: normal;
 }
 
-html[data-theme="telegram"] .modal .dropdown-item:hover,
-html[data-theme="telegram"] .modal .dropdown-item:focus {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .dropdown-item:hover,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .dropdown-item:focus {
   color: var(--tg-text);
   background: var(--tg-chat-hover);
 }
 
-html[data-theme="telegram"] .modal .dropdown-item.active,
-html[data-theme="telegram"] .modal .dropdown-item:active {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .dropdown-item.active,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .dropdown-item:active {
   color: #ffffff;
   background: var(--tg-primary);
 }
@@ -2000,7 +2118,7 @@ html[data-theme="telegram"] .modal .dropdown-item:active {
 /* Web A's menu bubble: solid card, 1rem radius, 13.5rem minimum width,
    0.75rem/1rem rows, 1.5rem icons and the default shadow. Portaled onto
    <body>, so it is styled directly. */
-html[data-theme="telegram"] .tg-menu {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .tg-menu {
   position: fixed;
   z-index: 1060;
 
@@ -2030,7 +2148,7 @@ html[data-theme="telegram"] .tg-menu {
   }
 }
 
-html[data-theme="telegram"] .tg-menu-item {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .tg-menu-item {
   display: flex;
   align-items: center;
   gap: 1.75rem;
@@ -2049,29 +2167,29 @@ html[data-theme="telegram"] .tg-menu-item {
   transition: background-color 0.12s ease;
 }
 
-html[data-theme="telegram"] .tg-menu-item:hover {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .tg-menu-item:hover {
   background: var(--tg-chat-hover);
 }
 
-html[data-theme="telegram"] .tg-menu-item:active {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .tg-menu-item:active {
   background: var(--tg-item-active);
   transition: none;
 }
 
-html[data-theme="telegram"] .tg-menu-item:focus-visible {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .tg-menu-item:focus-visible {
   outline: 2px solid var(--tg-primary);
   outline-offset: -2px;
 }
 
-html[data-theme="telegram"] .tg-menu-item-danger {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .tg-menu-item-danger {
   color: var(--tg-error);
 }
 
-html[data-theme="telegram"] .tg-menu-item-danger:hover {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .tg-menu-item-danger:hover {
   background: rgba(255, 59, 48, 0.08);
 }
 
-html[data-theme="telegram"] .tg-menu-icon {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .tg-menu-icon {
   flex: 0 0 auto;
   width: 1.5rem;
   height: 1.5rem;
@@ -2083,18 +2201,18 @@ html[data-theme="telegram"] .tg-menu-icon {
   stroke-linejoin: round;
 }
 
-html[data-theme="telegram"] .tg-menu-item-danger .tg-menu-icon {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .tg-menu-item-danger .tg-menu-icon {
   color: var(--tg-error);
 }
 
-html[data-theme="telegram"] .tg-menu-sep {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .tg-menu-sep {
   height: 1px;
   margin: 0.5rem 0;
   background: var(--tg-menu-separator);
 }
 
 /* "Copied" toast: Web A's gray pill above the composer. */
-html[data-theme="telegram"] .tg-toast {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .tg-toast {
   position: fixed;
   bottom: 5.5rem;
   left: 50%;
@@ -2126,75 +2244,227 @@ html[data-theme="telegram"] .tg-toast {
 /* ==================================================================== */
 /* SCROLLBARS                                                           */
 /* ==================================================================== */
-html[data-theme="telegram"] .chat-app-root .chat-messages,
-html[data-theme="telegram"] .chat-sidebar .flex-grow-1,
-html[data-theme="telegram"] .chat-mobile-sidebar .flex-grow-1,
-html[data-theme="telegram"] .modal-body,
-html[data-theme="telegram"] .markdown-body pre {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-messages,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .flex-grow-1,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .flex-grow-1,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal-body,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .markdown-body pre {
   scrollbar-width: thin;
   scrollbar-color: rgba(90, 90, 90, 0.3) transparent;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-messages::-webkit-scrollbar,
-html[data-theme="telegram"] .chat-sidebar .flex-grow-1::-webkit-scrollbar,
-html[data-theme="telegram"] .chat-mobile-sidebar .flex-grow-1::-webkit-scrollbar,
-html[data-theme="telegram"] .modal-body::-webkit-scrollbar {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-messages::-webkit-scrollbar,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .flex-grow-1::-webkit-scrollbar,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .flex-grow-1::-webkit-scrollbar,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal-body::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-messages::-webkit-scrollbar-track,
-html[data-theme="telegram"] .chat-sidebar .flex-grow-1::-webkit-scrollbar-track,
-html[data-theme="telegram"] .chat-mobile-sidebar .flex-grow-1::-webkit-scrollbar-track,
-html[data-theme="telegram"] .modal-body::-webkit-scrollbar-track {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-messages::-webkit-scrollbar-track,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .flex-grow-1::-webkit-scrollbar-track,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .flex-grow-1::-webkit-scrollbar-track,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal-body::-webkit-scrollbar-track {
   background: transparent;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-messages::-webkit-scrollbar-thumb,
-html[data-theme="telegram"] .chat-sidebar .flex-grow-1::-webkit-scrollbar-thumb,
-html[data-theme="telegram"] .chat-mobile-sidebar .flex-grow-1::-webkit-scrollbar-thumb,
-html[data-theme="telegram"] .modal-body::-webkit-scrollbar-thumb {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-messages::-webkit-scrollbar-thumb,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .flex-grow-1::-webkit-scrollbar-thumb,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .flex-grow-1::-webkit-scrollbar-thumb,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal-body::-webkit-scrollbar-thumb {
   background: rgba(90, 90, 90, 0.3);
   border: 2px solid transparent;
   border-radius: 999px;
   background-clip: padding-box;
 }
 
-html[data-theme="telegram"] .chat-app-root .chat-messages::-webkit-scrollbar-thumb:hover,
-html[data-theme="telegram"] .chat-sidebar .flex-grow-1::-webkit-scrollbar-thumb:hover {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-messages::-webkit-scrollbar-thumb:hover,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .flex-grow-1::-webkit-scrollbar-thumb:hover {
   background: rgba(90, 90, 90, 0.45);
   background-clip: padding-box;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-theme="telegram"] .chat-app-root .btn,
-  html[data-theme="telegram"] .chat-app-root .chat-composer-shell .chat-send-button,
-  html[data-theme="telegram"] .chat-app-root .chat-composer-shell .chat-send-icon,
-  html[data-theme="telegram"] .modal .btn,
-  html[data-theme="telegram"] .offcanvas .btn,
-  html[data-theme="telegram"] .chat-sidebar .list-group-item,
-  html[data-theme="telegram"] .chat-app-root .copy-code-btn,
-  html[data-theme="telegram"] .chat-new-chat.btn,
-  html[data-theme="telegram"] .modal .form-control,
-  html[data-theme="telegram"] .modal .form-select,
-  html[data-theme="telegram"] .tg-menu-item {
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .btn,
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-composer-shell .chat-send-button,
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-composer-shell .chat-send-icon,
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .btn,
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .offcanvas .btn,
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .list-group-item,
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .copy-code-btn,
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-new-chat.btn,
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .form-control,
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .modal .form-select,
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .tg-menu-item {
     transition: none;
   }
 
-  html[data-theme="telegram"] .tg-menu,
-  html[data-theme="telegram"] .tg-toast {
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .tg-menu,
+  :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .tg-toast {
     animation: none;
   }
 }
 
-html[data-theme="telegram"] .usage-chart {
-  --usage-accent: #3390ec;
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .usage-chart {
+  --usage-accent: var(--tg-primary);
   --usage-muted: var(--tg-text-secondary);
   background: rgba(127, 127, 127, .08);
   border-color: rgba(127, 127, 127, .25);
 }
-html[data-theme="telegram"] .usage-controls select {
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .usage-controls select {
   color: var(--tg-text-primary, inherit);
   background: var(--tg-background);
   border-color: var(--tg-text-secondary);
+}
+
+/* ==================================================================== */
+/* TELEGRAM DARK — HARDCODED-COLOR OVERRIDES                            */
+/* ==================================================================== */
+/* The shared rules above recolor themselves through the --tg-* variables,
+   so the dark palette in the variable block is enough for almost
+   everything. The rules below only cover the few places that hardcode a
+   light color: the wallpaper, Bootstrap's black close/select icons, the
+   copy-code chip, the disabled send button, scrollbars, the modal
+   backdrop and the toast. */
+
+html[data-theme="telegram-dark"] ::selection {
+  color: #ffffff;
+  background: rgba(135, 116, 225, 0.3);
+}
+
+/* Dark wallpaper: near-black (#0f0f0f, night.html
+   --color-background-secondary) with the faint white doodles from
+   --tg-wallpaper, instead of the light green gradient. The islands
+   (#212121) and bubbles float over it exactly like the light theme. */
+html[data-theme="telegram-dark"] .chat-app-root {
+  background-color: #0f0f0f;
+  background-image:
+    var(--tg-wallpaper),
+    radial-gradient(circle at 14% 88%, #212121 0%, rgba(33, 33, 33, 0) 46%),
+    radial-gradient(circle at 84% 10%, #191919 0%, rgba(25, 25, 25, 0) 52%),
+    radial-gradient(circle at 72% 78%, #1a1a1a 0%, rgba(26, 26, 26, 0) 48%),
+    radial-gradient(circle at 34% 18%, #212121 0%, rgba(33, 33, 33, 0) 54%),
+    linear-gradient(160deg, #141414 0%, #0f0f0f 36%, #121212 68%, #191919 100%);
+  background-blend-mode: normal, normal, normal, normal, normal, normal;
+}
+
+/* Bootstrap's close icon is a black X; invert it on dark surfaces. */
+html[data-theme="telegram-dark"] .modal .btn-close,
+html[data-theme="telegram-dark"] .offcanvas .btn-close {
+  filter: invert(1);
+}
+
+/* Bootstrap's select chevron is a dark stroke; use a light one. */
+html[data-theme="telegram-dark"] .modal .form-select,
+html[data-theme="telegram-dark"] .usage-controls select {
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23aaaaaa' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 16px 12px;
+}
+
+/* Danger hovers use the dark error color (night.html --color-error). */
+html[data-theme="telegram-dark"] .chat-app-root .btn-outline-danger:hover:not(:disabled),
+html[data-theme="telegram-dark"] .chat-app-root .btn-danger:hover:not(:disabled) {
+  background: rgba(235, 85, 69, 0.12);
+}
+
+html[data-theme="telegram-dark"] .tg-menu-item-danger:hover {
+  background: rgba(235, 85, 69, 0.12);
+}
+
+/* Floating buttons: dark shadows, purple send glow, grey disabled send. */
+html[data-theme="telegram-dark"] .chat-sidebar .chat-new-chat.btn,
+html[data-theme="telegram-dark"] .chat-mobile-sidebar .chat-new-chat.btn {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+html[data-theme="telegram-dark"] .chat-app-root .chat-composer-shell .chat-send-button {
+  box-shadow: 0 2px 7px rgba(118, 106, 200, 0.35);
+}
+
+html[data-theme="telegram-dark"] .chat-app-root .chat-composer-shell .chat-send-button:hover:not(:disabled) {
+  box-shadow: 0 4px 11px rgba(118, 106, 200, 0.45);
+}
+
+html[data-theme="telegram-dark"] .chat-app-root .chat-composer-shell .chat-send-button:active:not(:disabled) {
+  box-shadow: 0 1px 3px rgba(118, 106, 200, 0.3);
+}
+
+html[data-theme="telegram-dark"] .chat-app-root .chat-composer-shell .chat-send-button:disabled {
+  background-color: #5b5b5a;
+}
+
+/* Row delete hover: a light wash instead of a dark one. */
+html[data-theme="telegram-dark"] .chat-sidebar .list-group-item .btn-link:hover,
+html[data-theme="telegram-dark"] .chat-mobile-sidebar .list-group-item .btn-link:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Service pills use Telegram's dark action-message background
+   (night.html --action-message-bg #272727d9). */
+html[data-theme="telegram-dark"] .chat-app-root .chat-messages > .h-100 > h3 {
+  background: rgba(39, 39, 39, 0.85);
+}
+
+html[data-theme="telegram-dark"] .chat-app-root .chat-composer-shell .alert {
+  background: rgba(39, 39, 39, 0.85);
+}
+
+/* Markdown dark surfaces. */
+html[data-theme="telegram-dark"] .chat-app-root .message-row-user .markdown-body blockquote {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="telegram-dark"] .chat-app-root .markdown-body hr {
+  border-top-color: rgba(255, 255, 255, 0.12);
+}
+
+html[data-theme="telegram-dark"] .chat-app-root .markdown-body th,
+html[data-theme="telegram-dark"] .chat-app-root .markdown-body td {
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+html[data-theme="telegram-dark"] .chat-app-root .markdown-body th {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* Copy-code button: a dark chip instead of a white one. */
+html[data-theme="telegram-dark"] .chat-app-root .copy-code-btn {
+  background: rgba(33, 33, 33, 0.92) !important;
+}
+
+html[data-theme="telegram-dark"] .chat-app-root .copy-code-btn:hover {
+  background: #2c2c2c !important;
+}
+
+/* Modal backdrop and toast (night.html --color-toast-background #000000). */
+html[data-theme="telegram-dark"] .modal-backdrop.show {
+  background-color: rgba(0, 0, 0, 0.55);
+}
+
+html[data-theme="telegram-dark"] .tg-toast {
+  background: #000000;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+}
+
+/* Scrollbars: a light thumb on dark. */
+html[data-theme="telegram-dark"] .chat-app-root .chat-messages,
+html[data-theme="telegram-dark"] .chat-sidebar .flex-grow-1,
+html[data-theme="telegram-dark"] .chat-mobile-sidebar .flex-grow-1,
+html[data-theme="telegram-dark"] .modal-body,
+html[data-theme="telegram-dark"] .markdown-body pre {
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+
+html[data-theme="telegram-dark"] .chat-app-root .chat-messages::-webkit-scrollbar-thumb,
+html[data-theme="telegram-dark"] .chat-sidebar .flex-grow-1::-webkit-scrollbar-thumb,
+html[data-theme="telegram-dark"] .chat-mobile-sidebar .flex-grow-1::-webkit-scrollbar-thumb,
+html[data-theme="telegram-dark"] .modal-body::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+html[data-theme="telegram-dark"] .chat-app-root .chat-messages::-webkit-scrollbar-thumb:hover,
+html[data-theme="telegram-dark"] .chat-sidebar .flex-grow-1::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.35);
 }

@@ -50,7 +50,7 @@ https://github.com/jimchen2/llm.jimchen.me/raw/refs/heads/master/public/annoying
 - A separate file to call the LLM. Minimal and fast interface
 - User can set a default model, no default system instructions. User provides the API, but all the endpoints are in the backend, enter sends the message in the frontend, autofocus on page load, stream the message, no pictures for now, parse the output with `vscode/markdown-it-katex`
 - User can copy (purely on frontend), edit, branch, and delete any messages by user or bot, user can copy the specific code snippets
-  - Sticky header: the model name and the message actions stay pinned to the top of the chat pane while a long message scrolls past (the Telegram theme keeps only the sender line and moves the actions into a right-click / single-tap menu)
+  - Sticky header: the model name and the message actions stay pinned to the top of the chat pane while a long message scrolls past (the Telegram themes keep only the sender line and move the actions into a right-click / single-tap menu)
   - Delete: Delete means deleting only the one message and not deleting anything else
   - Branch: Branch means duplicating the entire message history so far into a new, independent conversation and not having any more relationships with the original
   - Copying Code Snippets: Do not generate the copy button dynamically many times or while the AI is streaming, generate it once hardcoded into the HTML
@@ -123,9 +123,15 @@ caches it in a `theme` cookie for instant first paint:
     separate 3rem round blue paper-plane send button over the wallpaper;
   - Web A menus, dialogs (2rem radius, uppercase accent pills), forms and
     toasts.
+- **Telegram dark** — the same Telegram replica in Web A's night palette
+  (purple `#8774e1` accent, `#212121` islands and incoming bubbles,
+  `#766ac8` outgoing bubbles, near-black `#0f0f0f` wallpaper with faint
+  doodles), taken from Web A's own dark theme (`night.html`). It shares every
+  layout rule with Telegram above — only the colors change.
 
-  Only the Telegram theme shows the chat header and per-message times; the
-  other themes hide them. It also speaks Telegram's own interaction language:
+  Only the Telegram themes (light and dark) show the chat header and
+  per-message times; the other themes hide them. They also speak Telegram's
+  own interaction language:
   - **The chat-list circle says what kind of conversation a row is.** Each
     mode gets its own Telegram avatar color and glyph (default `{ }`, Russian
     mode a pencil, short conversation mode a bolt, random mode a sparkle), and
