@@ -74,9 +74,12 @@ of their own, **`/archive`** (`app/archive/page.jsx`), which is reached from
   chat leaves the chat list right away and waits on `/archive`.
 - **On `/archive`.** Each row says what kind of chat it is and how long it has
   been archived ("Archived 3 days ago"). Clicking a row opens the chat on the
-  route of its own mode; **Unarchive** puts it back into the chat list;
-  **Delete** removes it for good. Right-click / long-press a row for the same
-  actions in a popup menu, and the back arrow returns to the chats.
+  route of its own mode; **Unarchive** puts it back into the chat list.
+  Right-click / long-press a row for the same action in a popup menu, and the
+  back arrow returns to the chats.
+- **Archive is the only way to put a conversation away.** The GUI has no
+  delete button and no Delete entry in a chat's menu — neither in the chat
+  list nor on `/archive` — so a conversation is archived, never removed.
 - **Automatic archive.** A chat that has not been used for **more than a day**
   is moved into the archive the next time the chat list is read
   (`ARCHIVE_AUTO_AFTER_HOURS`, 24 hours by default). The chat list therefore

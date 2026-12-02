@@ -11,7 +11,8 @@
 //
 // What the page shows is the same archive the server keeps: chats put away by
 // hand and chats swept in automatically after a day without activity. Each row
-// opens the chat, puts it back into the chat list (Unarchive) or deletes it.
+// opens the chat or puts it back into the chat list (Unarchive). A chat is
+// never deleted from the GUI: archiving is how it is put away.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Container, Form, ListGroup, Modal } from "react-bootstrap";
@@ -50,7 +51,6 @@ export default function ArchivePage() {
 
   const [items, setItems] = useState([]);
   const [count, setCount] = useState(0);
-  const [usageRefresh, setUsageRefresh] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -244,24 +244,6 @@ export default function ArchivePage() {
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!dbToken) return;
-    if (!confirm("Delete this entire conversation?")) return;
-    try {
-      const res = await fetch("/api/conversations", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json", "x-db-token": dbToken },
-        body: JSON.stringify({ id }),
-      });
-      if (!res.ok) throw new Error(`Failed to delete conversation (${res.status})`);
-      dropRow(id);
-      setUsageRefresh((value) => value + 1);
-    } catch (err) {
-      console.error(err);
-      loadArchive(dbToken, 0);
-    }
-  };
-
   const isEmpty = isLoaded && !isLoading && items.length === 0;
 
   return (
@@ -321,7 +303,7 @@ export default function ArchivePage() {
         </div>
 
         <div className="flex-grow-1 overflow-auto p-2" onScroll={handleScroll}>
-          <RandomUsageChart token={dbToken} refreshKey={usageRefresh} />
+          <RandomUsageChart token={dbToken} />
           <h2 className="archive-list-heading">Archived chats</h2>
           {isEmpty ? (
             <div className="archive-empty text-center px-3 py-5">
@@ -383,18 +365,6 @@ export default function ArchivePage() {
                     >
                       <UnarchiveIcon />
                     </Button>
-                    <Button
-                      variant="link"
-                      className="p-0 text-white-50 text-decoration-none fs-5 chat-row-action"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDelete(c.id);
-                      }}
-                      title="Delete"
-                      aria-label="Delete this conversation"
-                    >
-                      &times;
-                    </Button>
                   </ListGroup.Item>
                 );
               })}
@@ -429,7 +399,6 @@ export default function ArchivePage() {
             archived
             onClose={() => setMenu(null)}
             onUnarchive={() => handleUnarchive(target.id)}
-            onDelete={() => handleDelete(target.id)}
           />
         );
       })()}
