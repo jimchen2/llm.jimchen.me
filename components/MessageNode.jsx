@@ -83,15 +83,15 @@ export default function MessageNode({
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(msg.content);
 
-  // The Telegram theme drops the action row from the top of every message and
-  // opens those actions from a context menu instead — right-click on a
-  // computer, a single tap on a phone or tablet. Every other appearance keeps
-  // the original visible buttons, untouched. The menu deliberately has no
-  // Retry and no in-conversation sibling switcher: a reply is regenerated in a
-  // separate branch (a new conversation that copies the history) rather than
-  // stacking competing replies inside one conversation.
+  // The Telegram themes (light and dark) drop the action row from the top of
+  // every message and open those actions from a context menu instead —
+  // right-click on a computer, a single tap on a phone or tablet. Every other
+  // appearance keeps the original visible buttons, untouched. The menu
+  // deliberately has no Retry and no in-conversation sibling switcher: a reply
+  // is regenerated in a separate branch (a new conversation that copies the
+  // history) rather than stacking competing replies inside one conversation.
   const theme = useActiveTheme();
-  const isTelegram = theme === 'telegram';
+  const isTelegram = theme === 'telegram' || theme === 'telegram-dark';
   // A computer right-clicks; a phone or tablet has no right button, so a
   // single tap on the message opens the same menu. Hybrid devices that report
   // a mouse are still handled per gesture through the pointer type.

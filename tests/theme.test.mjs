@@ -44,6 +44,7 @@ function runInitScript({ cookie = '', presetDatasetTheme } = {}) {
 
 test('normalizeTheme and getRootThemeAttribute map themes to root html attributes', () => {
   assert.equal(normalizeTheme('telegram'), 'telegram');
+  assert.equal(normalizeTheme('telegram-dark'), 'telegram-dark');
   assert.equal(normalizeTheme('brutalist'), 'brutalist');
   assert.equal(normalizeTheme('dark'), 'dark');
   assert.equal(normalizeTheme('light'), 'light');
@@ -52,6 +53,7 @@ test('normalizeTheme and getRootThemeAttribute map themes to root html attribute
 
   // Scoped CSS themes set html[data-theme]; light and dark omit the attribute.
   assert.equal(getRootThemeAttribute('telegram'), 'telegram');
+  assert.equal(getRootThemeAttribute('telegram-dark'), 'telegram-dark');
   assert.equal(getRootThemeAttribute('brutalist'), 'brutalist');
   assert.equal(getRootThemeAttribute('dark'), undefined);
   assert.equal(getRootThemeAttribute('light'), undefined);
@@ -60,6 +62,8 @@ test('normalizeTheme and getRootThemeAttribute map themes to root html attribute
 
 test('parseThemeCookie reads the saved theme from Cookie headers and document.cookie', () => {
   assert.equal(parseThemeCookie('theme=telegram'), 'telegram');
+  assert.equal(parseThemeCookie('theme=telegram-dark'), 'telegram-dark');
+  assert.equal(parseThemeCookie('foo=1; theme=telegram-dark; bar=2'), 'telegram-dark');
   assert.equal(parseThemeCookie('foo=1; theme=telegram; bar=2'), 'telegram');
   assert.equal(parseThemeCookie('other_theme=telegram; theme=brutalist'), 'brutalist');
   assert.equal(parseThemeCookie('other_theme=telegram'), 'light');
@@ -68,7 +72,7 @@ test('parseThemeCookie reads the saved theme from Cookie headers and document.co
   assert.equal(parseThemeCookie(''), 'light');
 });
 
-test('THEME_INIT_SCRIPT applies telegram and brutalist before first paint without redundant writes', () => {
+test('THEME_INIT_SCRIPT applies telegram, telegram-dark and brutalist before first paint without redundant writes', () => {
   // Cached/static HTML fallback: sets data-theme="telegram" before body paint.
   const fromEmpty = runInitScript({ cookie: 'a=1; theme=telegram' });
   assert.equal(fromEmpty.dataset.theme, 'telegram');
@@ -81,6 +85,11 @@ test('THEME_INIT_SCRIPT applies telegram and brutalist before first paint withou
   });
   assert.equal(alreadySet.dataset.theme, 'telegram');
   assert.equal(alreadySet.writes, 0);
+
+  // Telegram dark is applied before paint as well.
+  const telegramDark = runInitScript({ cookie: 'theme=telegram-dark' });
+  assert.equal(telegramDark.dataset.theme, 'telegram-dark');
+  assert.equal(telegramDark.writes, 1);
 
   // Brutalist is applied before paint as well.
   const brutalist = runInitScript({ cookie: 'theme=brutalist' });
@@ -103,6 +112,11 @@ test('initializeTheme syncs documentElement.dataset.theme from document.cookie',
     assert.equal(getSavedTheme(), 'telegram');
     assert.equal(initializeTheme(), 'telegram');
     assert.equal(globalThis.document.documentElement.dataset.theme, 'telegram');
+
+    globalThis.document.cookie = 'theme=telegram-dark';
+    assert.equal(getSavedTheme(), 'telegram-dark');
+    assert.equal(initializeTheme(), 'telegram-dark');
+    assert.equal(globalThis.document.documentElement.dataset.theme, 'telegram-dark');
 
     globalThis.document.cookie = 'theme=light';
     assert.equal(initializeTheme(), 'light');
@@ -134,15 +148,20 @@ test('applyThemePreference updates cookie, root dataset, and notifies listeners'
     assert.equal(globalThis.document.documentElement.dataset.theme, 'telegram');
     assert.equal(notifications, 1);
 
+    assert.equal(await applyThemePreference('telegram-dark'), 'telegram-dark');
+    assert.match(globalThis.document.cookie, /^theme=telegram-dark;/);
+    assert.equal(globalThis.document.documentElement.dataset.theme, 'telegram-dark');
+    assert.equal(notifications, 2);
+
     assert.equal(await applyThemePreference('brutalist'), 'brutalist');
     assert.match(globalThis.document.cookie, /^theme=brutalist;/);
     assert.equal(globalThis.document.documentElement.dataset.theme, 'brutalist');
-    assert.equal(notifications, 2);
+    assert.equal(notifications, 3);
 
     assert.equal(await applyThemePreference('light'), 'light');
     assert.match(globalThis.document.cookie, /^theme=light;/);
     assert.equal('theme' in globalThis.document.documentElement.dataset, false);
-    assert.equal(notifications, 3);
+    assert.equal(notifications, 4);
   } finally {
     unsubscribe();
     if (previousDocument === undefined) {

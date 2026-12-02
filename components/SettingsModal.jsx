@@ -176,6 +176,7 @@ export default function SettingsModal({
               <option value="dark">Dark</option>
               <option value="brutalist">Brutalist</option>
               <option value="telegram">Telegram</option>
+              <option value="telegram-dark">Telegram dark</option>
             </Form.Select>
           </Form.Group>
 
