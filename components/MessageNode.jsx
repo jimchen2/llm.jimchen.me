@@ -2,36 +2,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Card, Button, ButtonGroup, Form } from 'react-bootstrap';
-import MarkdownIt from 'markdown-it';
-import mk from '@vscode/markdown-it-katex';
+import { renderMessageMarkdown } from '../lib/messageMarkdown';
 import MessageMenu from './MessageMenu';
 import useActiveTheme from '../lib/useActiveTheme';
 import { isComputerDevice } from '../lib/desktopGate';
-
-const md = new MarkdownIt({ html: true, breaks: true }).use(mk);
-
-// Override markdown-it's code block renderer to inject the Copy button directly into the HTML
-const defaultRender = md.renderer.rules.fence || function (tokens, idx, options, env, self) {
-  return self.renderToken(tokens, idx, options);
-};
-
-md.renderer.rules.fence = function (tokens, idx, options, env, self) {
-  const token = tokens[idx];
-  // Encode the raw code to attach it safely as a dataset attribute
-  const encodedCode = encodeURIComponent(token.content);
-  const rendered = defaultRender(tokens, idx, options, env, self);
-  
-  // Wrap the output in a relative container with the copy button already inside
-  return `
-    <div class="position-relative mt-2 mb-3">
-      <button 
-        class="copy-code-btn btn btn-dark btn-sm position-absolute top-0 end-0 m-1 opacity-75" 
-        data-code="${encodedCode}"
-      >Copy</button>
-      ${rendered}
-    </div>
-  `;
-};
 
 // Icons for the Telegram-style context menu (Feather set, stroked by CSS).
 const MENU_ICONS = {
@@ -177,6 +151,7 @@ export default function MessageNode({
   };
 
   const isUser = msg.role === 'user';
+  const renderedMessage = isEditing ? null : renderMessageMarkdown(msg.content || '*(typing...)*');
 
   // Telegram-style time label ("05:35 AM") for the bubble meta row. Message
   // timestamps are stored as epoch milliseconds.
@@ -253,11 +228,17 @@ export default function MessageNode({
                 </div>
               </div>
             ) : (
-              <div 
-                className="markdown-body fs-5" 
-                style={{ fontSize: '1.1rem' }}
-                dangerouslySetInnerHTML={{ __html: md.render(msg.content || '*(typing...)*') }} 
-              />
+              renderedMessage.type === 'text' ? (
+                <div className="markdown-body message-plain-text fs-5" style={{ fontSize: '1.1rem' }}>
+                  {renderedMessage.content}
+                </div>
+              ) : (
+                <div
+                  className="markdown-body fs-5"
+                  style={{ fontSize: '1.1rem' }}
+                  dangerouslySetInnerHTML={{ __html: renderedMessage.content }}
+                />
+              )
             )}
             {timeLabel && <span className="message-time">{timeLabel}</span>}
           </Card.Body>

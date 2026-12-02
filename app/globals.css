@@ -24,6 +24,11 @@ html, body {
   word-break: break-word;
 }
 
+/* A failed math render shows the original message as literal text. */
+.message-plain-text {
+  white-space: pre-wrap;
+}
+
 .markdown-body p, 
 .markdown-body ul, 
 .markdown-body ol, 
