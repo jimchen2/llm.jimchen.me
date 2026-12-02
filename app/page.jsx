@@ -929,7 +929,7 @@ export default function App({ routeMode = "default" }) {
                       ? "Short conversation mode — concise replies, up to 5 exchanges"
                       : uiMode === "random"
                         ? "Random mode — no system prompt, ask anything"
-                        : "Please only talk about coding"}
+                        : ""}
               </h3>
             </div>
           ) : (
@@ -984,7 +984,7 @@ export default function App({ routeMode = "default" }) {
                         ? "Say something — short conversational replies"
                         : uiMode === "random"
                           ? "Ask anything — no system prompt"
-                          : "Please only talk about coding"
+                          : ""
               }
               disabled={conversationLimitReached || randomReadOnly}
             />
