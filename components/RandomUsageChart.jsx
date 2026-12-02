@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { buildUsageBuckets } from "../lib/randomUsage";
+import { buildUsageBuckets, USAGE_TIME_ZONE_LABEL } from "../lib/randomUsage";
 
 const ranges = {
   day: [14, 30, 90],
@@ -9,6 +9,9 @@ const ranges = {
   month: [6, 12, 24],
 };
 
+// bucket.date is already a calendar date in the usage time zone (see
+// lib/randomUsage.js), so it is formatted at UTC midnight purely to keep the
+// label on that same date rather than shifting it into another zone.
 function formatDate(date, period) {
   const value = new Date(`${date}T00:00:00Z`);
   return new Intl.DateTimeFormat(undefined, {
@@ -54,7 +57,7 @@ export default function RandomUsageChart({ token, refreshKey }) {
       <div className="usage-chart-heading">
         <div>
           <h2 id="usage-title">Random mode usage</h2>
-          <p>Stored user and assistant messages · UTC</p>
+          <p>Stored user and assistant messages · {USAGE_TIME_ZONE_LABEL}</p>
         </div>
       </div>
       <div className="usage-controls">
@@ -87,7 +90,7 @@ export default function RandomUsageChart({ token, refreshKey }) {
           </div>
           {total === 0 && <p className="usage-status">No messages in this period.</p>}
           <details className="usage-details"><summary>View exact counts</summary>
-            <table><caption>Random mode messages by {period} (UTC{period === 'week' ? ', weeks start Monday' : ''})</caption>
+            <table><caption>Random mode messages by {period} ({USAGE_TIME_ZONE_LABEL}{period === 'week' ? ', weeks start Monday' : ''})</caption>
               <thead><tr><th scope="col">{period === 'week' ? 'Week starting' : 'Date'}</th><th scope="col">Messages</th></tr></thead>
               <tbody>{buckets.map((bucket) => <tr key={bucket.date}><td>{bucket.date}</td><td>{bucket.count}</td></tr>)}</tbody>
             </table>
