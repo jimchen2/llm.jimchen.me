@@ -24,9 +24,23 @@ html, body {
   word-break: break-word;
 }
 
-/* A failed math render shows the original message as literal text. */
-.message-plain-text {
+/* A failed math render shows the original message as literal text. The
+   slightly different face is the cue that this is raw, unrendered source;
+   override --message-raw-font to change it. */
+.markdown-body.message-plain-text {
   white-space: pre-wrap;
+  font-family: var(--message-raw-font, Georgia, "Iowan Old Style",
+    "Palatino Linotype", "Times New Roman", serif);
+}
+
+/* The one-line note above a message whose Markdown or KaTeX could not be
+   rendered. It keeps the theme's own font and colour, just smaller and
+   quieter, so it works in every appearance. */
+.message-render-error {
+  margin-bottom: 0.4rem;
+  font-size: 0.8rem;
+  font-style: italic;
+  opacity: 0.7;
 }
 
 .markdown-body p, 

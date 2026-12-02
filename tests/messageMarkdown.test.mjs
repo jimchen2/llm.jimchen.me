@@ -18,7 +18,7 @@ Loading weights: 100%|████████████| 223/223 [00:00<00:00
 good, upload it now, and then proceed to the next step`;
 
 test('terminal output that triggers a KaTeX error falls back to the entire original message', () => {
-  assert.deepEqual(renderMessageMarkdown(terminalLog), { type: 'text', content: terminalLog });
+  assert.deepEqual(renderMessageMarkdown(terminalLog), { type: 'text', content: terminalLog, reason: 'katex' });
 });
 
 test('invalid inline, display and inline-display math all fall back to literal text', () => {
@@ -29,7 +29,7 @@ test('invalid inline, display and inline-display math all fall back to literal t
     String.raw`- A list item with $\notARealCommand$`,
   ]) {
     const message = `### Do not render this heading\n\nValid $x+1$\n\n${math}\n\n  **Keep indentation**\n<script>alert('text')</script>`;
-    assert.deepEqual(renderMessageMarkdown(message), { type: 'text', content: message }, math);
+    assert.deepEqual(renderMessageMarkdown(message), { type: 'text', content: message, reason: 'katex' }, math);
   }
 });
 
@@ -81,7 +81,7 @@ test('one failing message does not affect others, and edited or streamed text ca
 $$\frac{1}{`;
   const completed = partial + '2}$$';
 
-  assert.deepEqual(renderMessageMarkdown(partial), { type: 'text', content: partial });
+  assert.deepEqual(renderMessageMarkdown(partial), { type: 'text', content: partial, reason: 'katex' });
   assert.match(renderMessageMarkdown('### Another message').content, /<h3>Another message<\/h3>/);
   const result = renderMessageMarkdown(completed);
   assert.equal(result.type, 'html');
@@ -92,5 +92,5 @@ $$\frac{1}{`;
 test('other Markdown rendering exceptions also leave the message readable', () => {
   // encodeURIComponent throws on an unpaired surrogate in a code-block copy button.
   const message = '### Heading\n\n```\n\ud800\n```';
-  assert.deepEqual(renderMessageMarkdown(message), { type: 'text', content: message });
+  assert.deepEqual(renderMessageMarkdown(message), { type: 'text', content: message, reason: 'markdown' });
 });
