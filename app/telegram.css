@@ -166,7 +166,7 @@ html[data-theme="telegram"] {
 
   /* Accent (themes.json: --color-primary / --color-primary-shade) */
   --tg-primary: #3390ec;
-  --tg-primary-shade: #2f84d9;
+  --tg-primary-shade: #4a95d6;
   --tg-primary-darker: #2b79c6;
   --tg-primary-tint: rgba(51, 144, 236, 0.1);
   --tg-primary-tint-hover: rgba(51, 144, 236, 0.2);
@@ -195,20 +195,37 @@ html[data-theme="telegram"] {
   --tg-green: #00c73e;
   --tg-text-green: #4fae4e;
 
-  /* Message bubbles (DESIGN.md message palette, light) */
+  /* Message bubbles, as the client derives them (util/theme.ts
+     buildThemePalette with no server theme):
+       - incoming: white fill, black text, secondary #52525299, links blue;
+       - outgoing: the classic fill #e1ffc7 with dark text; its accent is the
+         fill multiplied by OUTGOING_SECONDARY_HSV_MULTIPLIERS and the
+         metadata `#accent` + DARK_TEXT_SECONDARY_ALPHA (cc) — a muted
+         green, not Telegram Desktop's #3f8c00;
+       - selected: the fill mixed 10% with black (MESSAGE_SELECTION_OPACITY);
+       - code: --color-code #4a729a (accent #3390ec in the incoming bubble),
+         on the shared --color-code-bg #70757914. */
   --tg-in-bg: #ffffff;
+  --tg-in-selected: #e6e6e6;
   --tg-out-bg: #e1ffc7;
+  --tg-out-selected: #cbe6b3;
   --tg-in-text: #000000;
   --tg-out-text: #000000;
   --tg-in-meta: rgba(82, 82, 82, 0.6);
-  --tg-out-meta: rgba(63, 140, 0, 0.8);
-  --tg-out-accent: #3f8c00;
+  --tg-out-meta: rgba(82, 82, 82, 0.8);
+  --tg-out-accent: #45af54;
   --tg-username: #3c7eb0;
   --tg-link: #3390ec;
-  --tg-out-link: #3f8c00;
+  --tg-out-link: #3390ec;
   --tg-code: #4a729a;
-  --tg-code-own: #3c7940;
+  --tg-code-own: #4a729a;
   --tg-code-bg: rgba(112, 117, 121, 0.08);
+  /* Bubble tints: --message-*-tint / -tint-hover (`#accent1f` / `#accent3d`)
+     and the blockquote/quote fill (--accent-background-color). */
+  --tg-out-tint: rgba(69, 175, 84, 0.12);
+  --tg-quote-bg: rgba(51, 144, 236, 0.1);
+  --tg-table-bg: rgba(0, 0, 0, 0.05);
+  --tg-table-border: rgba(0, 0, 0, 0.1);
 
   /* Shadows (variables.scss) */
   --tg-shadow-island: 0 1px 4px 0 rgba(0, 0, 0, 0.05);
@@ -217,6 +234,23 @@ html[data-theme="telegram"] {
   --tg-shadow-menu: 0 4px 8px 2px rgba(114, 114, 114, 0.25);
   /* MessageAppendix.tsx's feDropShadow: rgba(16, 35, 47, 0.15). */
   --tg-default-shadow: rgba(16, 35, 47, 0.15);
+
+  /* Wallpaper (DEFAULT_LIGHT_WALLPAPER in util/wallpaper/index.ts): the four
+     stops #bdcd8c / #8eba89 / #83b28f / #c5d3b0 under the doodles, which are
+     blended soft-light at the default 50% intensity in #4a8e3a8c — Web A's
+     soft green field. */
+  --tg-wallpaper-base: #aac192;
+  --tg-wallpaper:
+    radial-gradient(circle at 23% 86%, #c5d3b0 0%, rgba(197, 211, 176, 0) 36%),
+    radial-gradient(circle at 77% 62%, #83b28f 0%, rgba(131, 178, 143, 0) 34%),
+    radial-gradient(circle at 87% 12%, #8eba89 0%, rgba(142, 186, 137, 0) 42%),
+    radial-gradient(circle at 16% 8%, #bdcd8c 0%, rgba(189, 205, 140, 0) 46%),
+    linear-gradient(155deg, #bdcd8c 0%, #a9c595 36%, #8fbb93 68%, #c5d3b0 100%);
+  --tg-wallpaper-size: auto, auto, auto, auto, auto;
+  /* The client's own src/assets/pattern.svg (745 paths, no fill: black by
+     default, which is what its canvas draws); repeated from the left edge as
+     its pattern canvas does, a tile as tall as the view (92rem cap). */
+  --tg-pattern-tile: url("/tg-pattern.svg");
 
   /* Radii + layout widths (variables.scss) */
   --tg-radius-island: 1.5rem;
@@ -235,6 +269,14 @@ html[data-theme="telegram"] {
   --tg-middle-panel-padding: 1rem;
   --tg-middle-header-height: 3rem;
   --tg-composer-height: 3rem;
+  /* Composer action button (Web A's composer primitives):
+     --composer-main-button-width/height 2.5rem, --composer-control-radius
+     1.25rem, with a light inset edge from the glass box-shadow. */
+  --tg-send-size: 2.5rem;
+  --tg-send-radius: 1.25rem;
+  --tg-send-shadow:
+    0 1px 3px rgba(16, 35, 47, 0.12),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.25);
 
   /* Typography (index.scss) */
   --tg-font: "Telegram Roboto", "Roboto", -apple-system, BlinkMacSystemFont, "Apple Color Emoji",
@@ -243,9 +285,6 @@ html[data-theme="telegram"] {
   --tg-font-mono: "Cascadia Mono", "Roboto Mono", "Droid Sans Mono", "SF Mono",
     Menlo, "Ubuntu Mono", "Consolas", monospace;
 
-  /* The current default light wallpaper: green gradient + Telegram doodles,
-     blended soft-light at ~50% intensity, exactly like Web A's default theme. */
-  --tg-wallpaper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.34' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M26 44l34 12-16 22-7-13z'/%3E%3Cpath d='M60 56L44 78'/%3E%3Cpath d='M118 30c-4-7-15-5-15 4 0 7 15 15 15 15s15-8 15-15c0-9-11-11-15-4z'/%3E%3Cpath d='M206 18l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z'/%3E%3Cpath d='M38 118a9 9 0 0 1 9-9 12 12 0 0 1 22 4 8 8 0 0 1 1 16H47a9 9 0 0 1-9-11z'/%3E%3Ccircle cx='160' cy='104' r='12'/%3E%3Cpath d='M146 112c8 4 19 2 26-5'/%3E%3Cpath d='M154 104h.1M166 104h.1M155 110c3 3 9 3 12 0'/%3E%3Cpath d='M228 92c-8 0-12 5-12 12v10l6-4h12c8 0 12-5 12-12s-6-6-18-6z'/%3E%3Cpath d='M22 196c4-6 12-6 16 0 4-6 12-6 16 0'/%3E%3Ccircle cx='92' cy='196' r='5'/%3E%3Cpath d='M92 184v-4M92 212v-4M80 196h-4M108 196h-4M83 187l-3-3M104 208l-3-3M83 205l-3 3M104 184l-3 3'/%3E%3Cpath d='M96 148c8-8 22-8 30 0M126 148c8-8 22-8 30 0'/%3E%3Cpath d='M190 178l-10 26 14-6 14 6-10-26z'/%3E%3Cpath d='M210 158l3 7 7 .7-5 5 1.5 7-6.5-3.7-6.5 3.7 1.5-7-5-5 7-.7z'/%3E%3Cpath d='M60 232h24M72 220v24'/%3E%3Ccircle cx='160' cy='214' r='10'/%3E%3Cpath d='M156 214h.1M164 214h.1M156 219c2.6 2 5.4 2 8 0'/%3E%3Cpath d='M224 232c-5 0-8 3-8 8v10l4-3h8c5 0 8-3 8-8'/%3E%3Cpath d='M30 78l3 7 7 .7-5 5 1.5 7-6.5-3.7-6.5 3.7 1.5-7-5-5 7-.7z'/%3E%3C/g%3E%3Cg fill='%23ffffff' fill-opacity='0.3'%3E%3Ccircle cx='192' cy='52' r='3'/%3E%3Ccircle cx='132' cy='248' r='2.6'/%3E%3Ccircle cx='214' cy='146' r='3'/%3E%3Ccircle cx='40' cy='168' r='2.4'/%3E%3Ccircle cx='176' cy='40' r='2.4'/%3E%3Ccircle cx='24' cy='236' r='2.4'/%3E%3C/g%3E%3C/svg%3E");
   /* MessageAppendix.tsx bubble tails, 9x18, drawn as masks. */
   --tg-tail-in: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 18'%3E%3Cpath fill='%23000000' d='M3 17h6V0c-.193 2.84-.876 5.767-2.05 8.782-.904 2.325-2.446 4.485-4.625 6.48A1 1 0 003 17z'/%3E%3C/svg%3E");
   --tg-tail-out: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 18'%3E%3Cpath fill='%23000000' d='M6 17H0V0c.193 2.84.876 5.767 2.05 8.782.904 2.325 2.446 4.485 4.625 6.48A1 1 0 016 17z'/%3E%3C/svg%3E");
@@ -280,25 +319,28 @@ html[data-theme="telegram-dark"] {
 
   /* Accent (night.html: --color-primary / --color-primary-shade) */
   --tg-primary: #8774e1;
-  --tg-primary-shade: #7c6bcf;
+  --tg-primary-shade: #7b71c6;
   --tg-primary-darker: #7161bd;
   --tg-primary-tint: rgba(135, 116, 225, 0.1);
-  --tg-primary-tint-hover: rgba(135, 116, 225, 0.2);
+  --tg-primary-tint-hover: rgba(135, 116, 225, 0.25);
 
-  /* App surfaces (night.html: --color-background / -secondary) */
+  /* App surfaces (themes.json dark column: --color-background #212121,
+     --color-background-secondary #0f0f0f, -secondary-accent #191919,
+     -sidebar #0f0f0f, -selected #2c2c2c) */
   --tg-background: #212121;
-  --tg-background-secondary: #191919;
-  --tg-background-secondary-accent: #0f0f0f;
+  --tg-background-secondary: #0f0f0f;
+  --tg-background-secondary-accent: #191919;
   --tg-background-sidebar: #0f0f0f;
   --tg-chat-hover: #2c2c2c;
   --tg-chat-active: #8774e1;
   --tg-item-active: #292929;
 
-  /* Text + iconography */
+  /* Text + iconography (placeholders stay #a2acb4 in both themes: the
+     client's --color-placeholders is not themed) */
   --tg-text: #ffffff;
   --tg-text-secondary: #aaaaaa;
   --tg-text-meta: #aaaaaa;
-  --tg-text-placeholder: #717579;
+  --tg-text-placeholder: #a2acb4;
   --tg-icon-secondary: #aaaaaa;
   --tg-list-icon: #a2a2a2;
   --tg-borders: #303030;
@@ -309,20 +351,37 @@ html[data-theme="telegram-dark"] {
   --tg-green: #00c73e;
   --tg-text-green: #00c73e;
 
-  /* Message bubbles (night.html: --message-incoming/outgoing-background) */
+  /* Message bubbles, as the client derives them for the night theme
+     (util/theme.ts buildBubblePalette / buildOutgoingBubblePalette):
+       - incoming: the night surface #212121, white text, secondary
+         #ffffff80, links #8774e1;
+       - outgoing #766ac8 (--color-background-own): white text, secondary
+         #ffffffcc (--color-message-meta-own #fff8), accent pure white, and
+         links that are also #ffffffcc because isDark makes them the text;
+       - selected fills mix the fill 10% with black (MESSAGE_SELECTION_OPACITY);
+       - the bubble "tint" (reactions, quote chrome) is #ffffff1f;
+       - code is --color-code #8774e1, own code white, on #00000080. */
   --tg-in-bg: #212121;
+  --tg-in-selected: #1e1e1e;
   --tg-out-bg: #766ac8;
+  --tg-out-selected: #6549d4;
   --tg-in-text: #ffffff;
   --tg-out-text: #ffffff;
   --tg-in-meta: rgba(255, 255, 255, 0.5);
-  --tg-out-meta: rgba(255, 255, 255, 0.65);
+  --tg-out-meta: rgba(255, 255, 255, 0.8);
   --tg-out-accent: #ffffff;
   --tg-username: #e9eef4;
   --tg-link: #8774e1;
-  --tg-out-link: #ffffff;
+  --tg-out-link: rgba(255, 255, 255, 0.67);
   --tg-code: #8774e1;
   --tg-code-own: #ffffff;
   --tg-code-bg: rgba(0, 0, 0, 0.5);
+  /* Bubble tints (dark): `#ffffff1f` / `#ffffff3d`, and the purple quote
+     fill (--accent-background-color over the night surfaces). */
+  --tg-out-tint: rgba(255, 255, 255, 0.12);
+  --tg-quote-bg: rgba(135, 116, 225, 0.1);
+  --tg-table-bg: rgba(135, 116, 225, 0.1);
+  --tg-table-border: rgba(135, 116, 225, 0.25);
 
   /* Shadows (night.html: --color-default-shadow #1010109c) */
   --tg-shadow-island: 0 1px 4px 0 rgba(0, 0, 0, 0.4);
@@ -330,6 +389,26 @@ html[data-theme="telegram-dark"] {
   --tg-shadow-footer: 0 1px 8px 1px rgba(0, 0, 0, 0.45);
   --tg-shadow-menu: 0 4px 8px 2px rgba(0, 0, 0, 0.55);
   --tg-default-shadow: rgba(16, 16, 16, 0.61);
+
+  /* Wallpaper (DEFAULT_DARK_WALLPAPER in util/wallpaper/index.ts): the four
+     night stops #4f5bd5 / #962fbf / #dd6cb9 / #fec496, drawn at 50%
+     intensity, and the masked pattern sheet in the night pattern colour
+     #48576166 whose doodle cut-outs are the only places the gradient shows.
+     The sheet covers the near-black base, exactly like the client's
+     `withMaskedPattern` composition. */
+  /* The client's pattern canvas is filled with the pattern color over the
+     night body background, so its alpha composites to a near-black sheet
+     (#0d0f13 over black). Here the body paints black first:
+     html's background is transparent and the sheet's alpha lands on it. */
+  --tg-wallpaper-base: #000000;
+  --tg-wallpaper:
+    radial-gradient(circle at 23% 86%, #fec496 0%, rgba(254, 196, 150, 0) 36%),
+    radial-gradient(circle at 77% 62%, #dd6cb9 0%, rgba(221, 108, 185, 0) 34%),
+    radial-gradient(circle at 87% 12%, #4f5bd5 0%, rgba(79, 91, 213, 0) 42%),
+    radial-gradient(circle at 16% 8%, #962fbf 0%, rgba(150, 47, 191, 0) 46%),
+    linear-gradient(155deg, #4f5bd5 0%, #962fbf 36%, #dd6cb9 68%, #fec496 100%);
+  --tg-wallpaper-size: auto, auto, auto, auto, auto;
+  --tg-pattern-tile: url("/tg-pattern.svg");
 
   /* Radii + layout widths: identical to the light theme. */
   --tg-radius-island: 1.5rem;
@@ -348,6 +427,14 @@ html[data-theme="telegram-dark"] {
   --tg-middle-panel-padding: 1rem;
   --tg-middle-header-height: 3rem;
   --tg-composer-height: 3rem;
+  /* Composer action button (Web A's composer primitives):
+     --composer-main-button-width/height 2.5rem, --composer-control-radius
+     1.25rem, with a light inset edge from the glass box-shadow. */
+  --tg-send-size: 2.5rem;
+  --tg-send-radius: 1.25rem;
+  --tg-send-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.35),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.25);
 
   /* Typography: identical to the light theme. */
   --tg-font: "Telegram Roboto", "Roboto", -apple-system, BlinkMacSystemFont, "Apple Color Emoji",
@@ -356,10 +443,6 @@ html[data-theme="telegram-dark"] {
   --tg-font-mono: "Cascadia Mono", "Roboto Mono", "Droid Sans Mono", "SF Mono",
     Menlo, "Ubuntu Mono", "Consolas", monospace;
 
-  /* Dark wallpaper: the same Telegram doodles, faint white on near-black.
-     The shared rules below paint it over a #0f0f0f gradient for the dark
-     theme (see the Telegram dark overrides at the end of this file). */
-  --tg-wallpaper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.14' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M26 44l34 12-16 22-7-13z'/%3E%3Cpath d='M60 56L44 78'/%3E%3Cpath d='M118 30c-4-7-15-5-15 4 0 7 15 15 15 15s15-8 15-15c0-9-11-11-15-4z'/%3E%3Cpath d='M206 18l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z'/%3E%3Cpath d='M38 118a9 9 0 0 1 9-9 12 12 0 0 1 22 4 8 8 0 0 1 1 16H47a9 9 0 0 1-9-11z'/%3E%3Ccircle cx='160' cy='104' r='12'/%3E%3Cpath d='M146 112c8 4 19 2 26-5'/%3E%3Cpath d='M154 104h.1M166 104h.1M155 110c3 3 9 3 12 0'/%3E%3Cpath d='M228 92c-8 0-12 5-12 12v10l6-4h12c8 0 12-5 12-12s-6-6-18-6z'/%3E%3Cpath d='M22 196c4-6 12-6 16 0 4-6 12-6 16 0'/%3E%3Ccircle cx='92' cy='196' r='5'/%3E%3Cpath d='M92 184v-4M92 212v-4M80 196h-4M108 196h-4M83 187l-3-3M104 208l-3-3M83 205l-3 3M104 184l-3 3'/%3E%3Cpath d='M96 148c8-8 22-8 30 0M126 148c8-8 22-8 30 0'/%3E%3Cpath d='M190 178l-10 26 14-6 14 6-10-26z'/%3E%3Cpath d='M210 158l3 7 7 .7-5 5 1.5 7-6.5-3.7-6.5 3.7 1.5-7-5-5 7-.7z'/%3E%3Cpath d='M60 232h24M72 220v24'/%3E%3Ccircle cx='160' cy='214' r='10'/%3E%3Cpath d='M156 214h.1M164 214h.1M156 219c2.6 2 5.4 2 8 0'/%3E%3Cpath d='M224 232c-5 0-8 3-8 8v10l4-3h8c5 0 8-3 8-8'/%3E%3Cpath d='M30 78l3 7 7 .7-5 5 1.5 7-6.5-3.7-6.5 3.7 1.5-7-5-5 7-.7z'/%3E%3C/g%3E%3Cg fill='%23ffffff' fill-opacity='0.1'%3E%3Ccircle cx='192' cy='52' r='3'/%3E%3Ccircle cx='132' cy='248' r='2.6'/%3E%3Ccircle cx='214' cy='146' r='3'/%3E%3Ccircle cx='40' cy='168' r='2.4'/%3E%3Ccircle cx='176' cy='40' r='2.4'/%3E%3Ccircle cx='24' cy='236' r='2.4'/%3E%3C/g%3E%3C/svg%3E");
   --tg-tail-in: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 18'%3E%3Cpath fill='%23000000' d='M3 17h6V0c-.193 2.84-.876 5.767-2.05 8.782-.904 2.325-2.446 4.485-4.625 6.48A1 1 0 003 17z'/%3E%3C/svg%3E");
   --tg-tail-out: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 18'%3E%3Cpath fill='%23000000' d='M6 17H0V0c.193 2.84.876 5.767 2.05 8.782.904 2.325 2.446 4.485 4.625 6.48A1 1 0 016 17z'/%3E%3C/svg%3E");
 
@@ -412,32 +495,148 @@ html[data-theme="telegram-dark"] {
 /* WALLPAPER + APP SURFACE                                              */
 /* ==================================================================== */
 /* Web A paints the wallpaper behind the whole app and lets the chat list
-   and the contact header float above it as "islands". */
-:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root {
-  color: var(--tg-text);
+   and the contact header float above it as "islands".
+ *
+ * The wallpaper is the client's own built-in one, composed the way
+ * github.com/Ajaxy/telegram-tt composes it (src/util/wallpaper/index.ts,
+ * src/hooks/usePatternCanvas.ts, src/styles/_patternBackground.module.scss):
+ *
+ *   - the doodles are that client's own `src/assets/pattern.svg`, a
+ *     1440x2960 tile served here as /tg-pattern.svg. Web A rasterizes it to
+ *     a tile as tall as the view (at least 500px) and repeats it from the
+ *     left edge, so the doodles keep Telegram's real size and spacing;
+ *   - the colors are the four stops of the client's default wallpaper for
+ *     each appearance (`DEFAULT_LIGHT_WALLPAPER` / `DEFAULT_DARK_WALLPAPER`
+ *     in util/wallpaper/index.ts, the same values as in themes.json);
+ *   - the light theme blends the doodle layer `soft-light` over the
+ *     gradient at the default 50% intensity, with the pattern colour
+ *     #4a8e3a8c — Web A's soft green field;
+ *   - the dark wallpaper is a *masked pattern*: the gradient is drawn at
+ *     50% intensity and a sheet filled with the night pattern colour
+ *     (#48576166) covers it with the doodles cut out, so the doodles are
+ *     the only places the gradient shows through, over a near-black field
+ *     — what the client renders, not a recoloured light wallpaper.
+ *
+ * Web A blends a live four-point WebGL gradient; the same resting blend (the
+ * shader's swirl of the four colour points) is approximated here with
+ * fixed-position radial gradients so the washed look survives as plain CSS.
+ * The doodle layer is a fixed full-viewport piece anchored bottom-centre,
+ * like the client's pattern tile. It lives on its own layers (body::before
+ * for the gradient, body::after for the pattern) so the app's grid and
+ * stacking contexts cannot clip it.
+ */
+
+html[data-theme="telegram"] {
   background-color: #aac192;
-  background-image:
-    var(--tg-wallpaper),
-    radial-gradient(circle at 14% 88%, #c5d3b0 0%, rgba(197, 211, 176, 0) 46%),
-    radial-gradient(circle at 84% 10%, #8eba89 0%, rgba(142, 186, 137, 0) 52%),
-    radial-gradient(circle at 72% 78%, #83b28f 0%, rgba(131, 178, 143, 0) 48%),
-    radial-gradient(circle at 34% 18%, #bdcd8c 0%, rgba(189, 205, 140, 0) 54%),
-    linear-gradient(160deg, #bdcd8c 0%, #a9c595 36%, #8fbb93 68%, #c5d3b0 100%);
-  background-size:
-    260px 260px,
-    auto,
-    auto,
-    auto,
-    auto,
-    auto;
-  background-attachment: fixed;
-  background-blend-mode: soft-light, normal, normal, normal, normal, normal;
 }
 
-/* The middle pane is transparent so the wallpaper reaches the bubbles, the
-   header island and the composer. */
+html[data-theme="telegram-dark"] {
+  background-color: #000000;
+}
+
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) body::before {
+  content: "";
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  background-color: var(--tg-wallpaper-base);
+  background-image: var(--tg-wallpaper);
+  background-size: var(--tg-wallpaper-size);
+  background-position: center;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+/* The doodle layer. Web A draws the pattern onto a canvas — twice
+   (`DRAW_PASSES`), so thin strokes keep their coverage — and composites it:
+
+     light: the raw pattern (its paths are filled black) at 50% opacity with
+            `mix-blend-mode: soft-light`, i.e. softly darkened doodles on the
+            green gradient;
+     dark:  the same canvas filled with the night base colour (#000000) and
+            the doodles removed with `destination-out`, then drawn at full
+            opacity — a black sheet with doodle-shaped holes that reveal the
+            50%-opacity gradient.
+
+   Both are expressed here with a masked black layer: the light mode masks
+   *to* the doodles, the dark mode masks them *out* (`mask-composite:
+   exclude`), which is the same subtraction the canvas performs. The doodles
+   are drawn twice like the canvas does, using two identical mask layers, so
+   their antialiased edges gain the same extra coverage. */
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) body::after {
+  content: "";
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  background: #000000;
+  -webkit-mask-image: var(--tg-pattern-tile), var(--tg-pattern-tile);
+  mask-image: var(--tg-pattern-tile), var(--tg-pattern-tile);
+  -webkit-mask-position: left bottom;
+  mask-position: left bottom;
+  -webkit-mask-repeat: repeat-x;
+  mask-repeat: repeat-x;
+  -webkit-mask-size: auto min(100%, 92rem);
+  mask-size: auto min(100%, 92rem);
+  /* Two identical doodle layers composite with `add` by default; the
+     explicit declaration documents the canvas's second pass. */
+  -webkit-mask-composite: source-over;
+  mask-composite: add;
+  pointer-events: none;
+  opacity: 0.5;
+  mix-blend-mode: soft-light;
+}
+
+/* The masked night pattern: keep everything *except* the doodles. */
+html[data-theme="telegram-dark"] body::before {
+  opacity: 0.5;
+}
+
+html[data-theme="telegram-dark"] body::after {
+  /* three mask layers: the doodle twice (added, matching the canvas's two
+     passes) and then the full-viewport sheet excluded from that union —
+     i.e. "everything except the doodles" */
+  -webkit-mask-image:
+    var(--tg-pattern-tile),
+    var(--tg-pattern-tile),
+    linear-gradient(#000, #000);
+  mask-image:
+    var(--tg-pattern-tile),
+    var(--tg-pattern-tile),
+    linear-gradient(#000, #000);
+  -webkit-mask-position: left bottom, left bottom, 0 0;
+  mask-position: left bottom, left bottom, 0 0;
+  -webkit-mask-repeat: repeat-x, repeat-x, no-repeat;
+  mask-repeat: repeat-x, repeat-x, no-repeat;
+  -webkit-mask-size: auto min(100%, 92rem), auto min(100%, 92rem), 100% 100%;
+  mask-size: auto min(100%, 92rem), auto min(100%, 92rem), 100% 100%;
+  -webkit-mask-composite: source-over, xor;
+  mask-composite: add, exclude;
+  opacity: 1;
+  mix-blend-mode: normal;
+}
+
+/* The app box is only the tray: the wallpaper layers paint the field, and
+   the content is stacked above them. */
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root {
+  position: relative;
+  z-index: 1;
+  background-color: transparent;
+  /* Full viewport, even where the app box is shorter than the window (the
+     archive page centers a pane inside it). */
+  min-height: 100dvh;
+}
+
+/* The islands float on the wallpaper, so no pane paints a band of its own:
+   the middle column shows the wallpaper behind the bubbles, the header
+   island and the composer. (The chat-list shell keeps its own island fill;
+   on phones Web A lays the list over the wallpaper too.) */
 :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-main {
   color: var(--tg-text);
+  background: transparent !important;
+}
+
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-messages,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-mobile-sidebar {
   background: transparent !important;
 }
 
@@ -482,6 +681,13 @@ html[data-theme="telegram-dark"] {
 :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root :where(.border-bottom),
 :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root :where(.border-end) {
   border-color: var(--tg-borders) !important;
+}
+
+/* Hairlines between chat rows use --color-dividers, which the night theme
+   lightens to #3b3b3d so the rows still separate on #212121. */
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .list-group-item + .list-group-item,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .list-group-item + .list-group-item {
+  border-top-color: var(--tg-dividers);
 }
 
 /* ==================================================================== */
@@ -1485,6 +1691,19 @@ html[data-theme="telegram-dark"] {
   border-radius: var(--tg-radius-messages) !important;
 }
 
+/* Web A paints a selected/focused bubble with the bubble's own
+   `--message-*-selected` fill (the background mixed 10% with black), not a
+   translucent overlay. */
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-assistant .message-card:focus-within,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-assistant .message-card.is-selected {
+  background: var(--tg-in-selected) !important;
+}
+
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-user .message-card:focus-within,
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-user .message-card.is-selected {
+  background: var(--tg-out-selected) !important;
+}
+
 /* Grouped corners (0.375rem, the small message radius). */
 :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-assistant:has(+ .message-row-assistant) .message-card {
   border-bottom-left-radius: var(--tg-radius-messages-small) !important;
@@ -1700,8 +1919,9 @@ html[data-theme="telegram-dark"] {
   margin-bottom: 0.125rem;
 }
 
-/* Links: blue, never underlined at rest; underline on hover. Outgoing
-   bubbles use the green outbox accent. */
+/* Links: never underlined at rest; underline on hover. Incoming links use the
+   chat's accent, outgoing links the bubble's own (accent blue in the light
+   theme and white in the night theme, as the client derives them). */
 :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body a {
   color: var(--tg-link);
   text-decoration: none;
@@ -1718,20 +1938,20 @@ html[data-theme="telegram-dark"] {
 :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body blockquote {
   margin: 0.25rem 0 0.375rem;
   padding: 0.125rem 0.5rem;
-  background: var(--tg-primary-tint);
-  border-left: 2px solid var(--tg-primary);
+  background: var(--tg-quote-bg);
+  border-left: 3px solid var(--tg-primary);
   border-radius: 0.25rem;
 }
 
 :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-row-user .markdown-body blockquote {
-  background: rgba(63, 140, 0, 0.08);
+  background: var(--tg-out-tint);
   border-left-color: var(--tg-out-accent);
 }
 
 :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body hr {
   margin: 0.75rem 0;
   border: 0;
-  border-top: 1px solid rgba(0, 0, 0, 0.1);
+  border-top: 1px solid var(--tg-table-border);
 }
 
 :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body code {
@@ -1811,12 +2031,12 @@ html[data-theme="telegram-dark"] {
 :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body th,
 :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body td {
   padding: 0.25rem 0.5rem;
-  border: 1px solid rgba(0, 0, 0, 0.1);
+  border: 1px solid var(--tg-table-border);
 }
 
 :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .markdown-body th {
   color: inherit;
-  background: rgba(0, 0, 0, 0.05);
+  background: var(--tg-table-bg);
   font-size: 0.875rem;
   font-weight: 600;
 }
@@ -1861,6 +2081,10 @@ html[data-theme="telegram-dark"] {
   box-shadow: none;
 }
 
+/* Web A's composer row: a `.composer-wrapper` pill with
+   `border-radius: var(--border-radius-messages)` (0.9375rem) whose
+   bottom-right corner is squared off, `--shadow-footer`, and a separate
+   2.5rem send button with the 1.25rem `--composer-control-radius`. */
 :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-composer-shell .input-group > .form-control {
   min-height: var(--tg-composer-height);
   padding: 0.75rem 1rem;
@@ -1868,7 +2092,8 @@ html[data-theme="telegram-dark"] {
   color: var(--tg-text);
   background: var(--tg-background);
   border: 0 !important;
-  border-radius: var(--tg-radius-messages) var(--tg-radius-messages) 0 var(--tg-radius-messages) !important;
+  border-radius: var(--tg-radius-messages) !important;
+  border-bottom-right-radius: 0 !important;
   box-shadow: var(--tg-shadow-footer) !important;
 
   font-size: 1rem !important;
@@ -1890,10 +2115,10 @@ html[data-theme="telegram-dark"] {
    form button. Keep the text label in the DOM, but show a crisp SVG plane in
    this theme so it scales cleanly and inherits the button's white foreground. */
 :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-composer-shell .input-group > .chat-send-button {
-  flex: 0 0 var(--tg-composer-height);
-  width: var(--tg-composer-height);
-  min-width: var(--tg-composer-height);
-  height: var(--tg-composer-height);
+  flex: 0 0 var(--tg-send-size);
+  width: var(--tg-send-size);
+  min-width: var(--tg-send-size);
+  height: var(--tg-send-size);
   margin: 0;
   padding: 0 !important;
 
@@ -1901,8 +2126,8 @@ html[data-theme="telegram-dark"] {
   background-color: var(--tg-primary);
   background-image: none;
   border: 0 !important;
-  border-radius: 50% !important;
-  box-shadow: 0 2px 7px rgba(43, 121, 198, 0.28);
+  border-radius: var(--tg-send-radius) !important;
+  box-shadow: var(--tg-send-shadow);
   transition: background-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
 }
 
@@ -2186,7 +2411,7 @@ html[data-theme="telegram-dark"] {
 }
 
 :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .tg-menu-item-danger:hover {
-  background: rgba(255, 59, 48, 0.08);
+  background: color-mix(in srgb, var(--tg-error) 8%, transparent);
 }
 
 :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .tg-menu-icon {
@@ -2312,7 +2537,7 @@ html[data-theme="telegram-dark"] {
   border-color: rgba(127, 127, 127, .25);
 }
 :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .usage-controls select {
-  color: var(--tg-text-primary, inherit);
+  color: var(--tg-text);
   background: var(--tg-background);
   border-color: var(--tg-text-secondary);
 }
@@ -2322,30 +2547,76 @@ html[data-theme="telegram-dark"] {
 /* ==================================================================== */
 /* The shared rules above recolor themselves through the --tg-* variables,
    so the dark palette in the variable block is enough for almost
-   everything. The rules below only cover the few places that hardcode a
-   light color: the wallpaper, Bootstrap's black close/select icons, the
-   copy-code chip, the disabled send button, scrollbars, the modal
-   backdrop and the toast. */
+   everything. The rules below cover what is still light-only: Bootstrap's
+   black close/select icons and switches, the copy-code chip, the disabled
+   send button, scrollbars, dialog chrome and the toast.
+
+   They follow the client's night theme (themes.json dark column,
+   `component-theme-dark`): #212121 surfaces, #303030 borders, #5b5b5a
+   input borders, #aaa secondary text, rgba(0,0,0,0.25) backdrops and the
+   #8774e1 accent. */
+
+html[data-theme="telegram"] ::selection {
+  background: rgba(51, 144, 236, 0.3);
+}
 
 html[data-theme="telegram-dark"] ::selection {
   color: #ffffff;
   background: rgba(135, 116, 225, 0.3);
 }
 
-/* Dark wallpaper: near-black (#0f0f0f, night.html
-   --color-background-secondary) with the faint white doodles from
-   --tg-wallpaper, instead of the light green gradient. The islands
-   (#212121) and bubbles float over it exactly like the light theme. */
-html[data-theme="telegram-dark"] .chat-app-root {
-  background-color: #0f0f0f;
-  background-image:
-    var(--tg-wallpaper),
-    radial-gradient(circle at 14% 88%, #212121 0%, rgba(33, 33, 33, 0) 46%),
-    radial-gradient(circle at 84% 10%, #191919 0%, rgba(25, 25, 25, 0) 52%),
-    radial-gradient(circle at 72% 78%, #1a1a1a 0%, rgba(26, 26, 26, 0) 48%),
-    radial-gradient(circle at 34% 18%, #212121 0%, rgba(33, 33, 33, 0) 54%),
-    linear-gradient(160deg, #141414 0%, #0f0f0f 36%, #121212 68%, #191919 100%);
-  background-blend-mode: normal, normal, normal, normal, normal, normal;
+/* Dialog chrome: the client's modal is a glass sheet on a 25% black
+   backdrop, with --color-borders and a light close glyph. */
+html[data-theme="telegram-dark"] .modal-content {
+  color: var(--tg-text);
+  background-color: rgba(33, 33, 33, 0.92);
+  border: 0;
+}
+
+html[data-theme="telegram-dark"] .modal-header,
+html[data-theme="telegram-dark"] .modal-footer {
+  border-color: var(--tg-borders);
+}
+
+/* Inputs on dark: the client fills fields with --color-background (#212121)
+   and outlines them with --color-borders-input (#5b5b5a); focus is the
+   purple accent (see _forms.scss, no dark overrides needed there). */
+html[data-theme="telegram-dark"] .chat-app-root .form-control,
+html[data-theme="telegram-dark"] .chat-app-root .form-select,
+html[data-theme="telegram-dark"] .modal .form-control,
+html[data-theme="telegram-dark"] .modal .form-select,
+html[data-theme="telegram-dark"] .offcanvas .form-control,
+html[data-theme="telegram-dark"] .offcanvas .form-select {
+  color: var(--tg-text);
+  background-color: var(--tg-background);
+  border-color: var(--tg-borders-input);
+}
+
+html[data-theme="telegram-dark"] .chat-app-root .form-control::placeholder,
+html[data-theme="telegram-dark"] .modal .form-control::placeholder {
+  color: var(--tg-text-placeholder);
+}
+
+html[data-theme="telegram-dark"] .chat-app-root .form-control:focus,
+html[data-theme="telegram-dark"] .chat-app-root .form-select:focus,
+html[data-theme="telegram-dark"] .modal .form-control:focus,
+html[data-theme="telegram-dark"] .modal .form-select:focus,
+html[data-theme="telegram-dark"] .offcanvas .form-control:focus,
+html[data-theme="telegram-dark"] .offcanvas .form-select:focus {
+  color: var(--tg-text);
+  border-color: var(--tg-primary);
+  outline: 0;
+  box-shadow: inset 0 0 0 1px var(--tg-primary);
+}
+
+html[data-theme="telegram-dark"] .form-check-input {
+  background-color: var(--tg-background);
+  border-color: var(--tg-borders-input);
+}
+
+html[data-theme="telegram-dark"] .form-check-input:checked {
+  background-color: var(--tg-primary);
+  border-color: var(--tg-primary);
 }
 
 /* Bootstrap's close icon is a black X; invert it on dark surfaces. */
@@ -2363,14 +2634,11 @@ html[data-theme="telegram-dark"] .usage-controls select {
   background-size: 16px 12px;
 }
 
-/* Danger hovers use the dark error color (night.html --color-error). */
+/* Danger hovers use the theme's error color (night.html --color-error
+   #eb5545; the light theme keeps #ff3b30). */
 html[data-theme="telegram-dark"] .chat-app-root .btn-outline-danger:hover:not(:disabled),
 html[data-theme="telegram-dark"] .chat-app-root .btn-danger:hover:not(:disabled) {
-  background: rgba(235, 85, 69, 0.12);
-}
-
-html[data-theme="telegram-dark"] .tg-menu-item-danger:hover {
-  background: rgba(235, 85, 69, 0.12);
+  background: color-mix(in srgb, var(--tg-error) 12%, transparent);
 }
 
 /* Floating buttons: dark shadows, purple send glow, grey disabled send. */
@@ -2392,7 +2660,50 @@ html[data-theme="telegram-dark"] .chat-app-root .chat-composer-shell .chat-send-
 }
 
 html[data-theme="telegram-dark"] .chat-app-root .chat-composer-shell .chat-send-button:disabled {
-  background-color: #5b5b5a;
+  color: rgba(255, 255, 255, 0.5);
+  background-color: #2c2c2c;
+  box-shadow: none;
+}
+
+/* Dark form chrome: Web A's inputs are #212121 fills with the #5b5b5a input
+   border and the purple focus ring (styles/_forms.scss, all token-driven).
+   Bootstrap's own .form-control defaults are re-pointed at the same tokens
+   so the fields look identical inside and outside the app shell. */
+html[data-theme="telegram-dark"] .form-label,
+html[data-theme="telegram-dark"] .form-text {
+  color: var(--tg-text-secondary);
+}
+
+html[data-theme="telegram-dark"] .modal-content .form-label,
+html[data-theme="telegram-dark"] .modal-content .form-text {
+  color: var(--tg-text-secondary);
+}
+
+/* The night switches and checkboxes use the accent purple. */
+html[data-theme="telegram-dark"] .form-switch .form-check-input:checked {
+  background-color: var(--tg-primary);
+  border-color: var(--tg-primary);
+}
+
+/* Dark dropdown menus (Settings → Mode) follow the compact-menu surface. */
+html[data-theme="telegram-dark"] .dropdown-menu {
+  color: var(--tg-text);
+  background: #212121;
+  border-color: var(--tg-borders);
+}
+
+html[data-theme="telegram-dark"] .dropdown-item {
+  color: var(--tg-text);
+}
+
+html[data-theme="telegram-dark"] .dropdown-item:hover,
+html[data-theme="telegram-dark"] .dropdown-item:focus {
+  color: var(--tg-text);
+  background: var(--tg-item-active);
+}
+
+html[data-theme="telegram-dark"] .dropdown-divider {
+  border-color: var(--tg-borders);
 }
 
 /* Row delete hover: a light wash instead of a dark one. */
@@ -2409,24 +2720,6 @@ html[data-theme="telegram-dark"] .chat-app-root .chat-messages > .h-100 > h3 {
 
 html[data-theme="telegram-dark"] .chat-app-root .chat-composer-shell .alert {
   background: rgba(39, 39, 39, 0.85);
-}
-
-/* Markdown dark surfaces. */
-html[data-theme="telegram-dark"] .chat-app-root .message-row-user .markdown-body blockquote {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-html[data-theme="telegram-dark"] .chat-app-root .markdown-body hr {
-  border-top-color: rgba(255, 255, 255, 0.12);
-}
-
-html[data-theme="telegram-dark"] .chat-app-root .markdown-body th,
-html[data-theme="telegram-dark"] .chat-app-root .markdown-body td {
-  border-color: rgba(255, 255, 255, 0.15);
-}
-
-html[data-theme="telegram-dark"] .chat-app-root .markdown-body th {
-  background: rgba(255, 255, 255, 0.06);
 }
 
 /* Copy-code button: a dark chip instead of a white one. */
@@ -2448,13 +2741,14 @@ html[data-theme="telegram-dark"] .tg-toast {
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
 }
 
-/* Scrollbars: a light thumb on dark. */
+/* Scrollbars: the client's --color-scrollbar is #5a5a5a4d in both themes, so
+   the same translucent grey thumb reads correctly on dark. */
 html[data-theme="telegram-dark"] .chat-app-root .chat-messages,
 html[data-theme="telegram-dark"] .chat-sidebar .flex-grow-1,
 html[data-theme="telegram-dark"] .chat-mobile-sidebar .flex-grow-1,
 html[data-theme="telegram-dark"] .modal-body,
 html[data-theme="telegram-dark"] .markdown-body pre {
-  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+  scrollbar-color: rgba(90, 90, 90, 0.3) transparent;
 }
 
 html[data-theme="telegram-dark"] .chat-app-root .chat-messages::-webkit-scrollbar-thumb,
