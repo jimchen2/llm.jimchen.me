@@ -1,0 +1,18 @@
+tg-pattern.svg
+==============
+
+Telegram's doodle wallpaper pattern.
+
+Source: https://github.com/Ajaxy/telegram-tt — src/assets/pattern.svg
+        (Telegram Web A, the client at web.telegram.org/a)
+
+Copyright (C) 2019-2025 The Telegram Web A project
+Licensed under the GNU General Public License v3.0 (GPL-3.0).
+See https://github.com/Ajaxy/telegram-tt/blob/master/LICENSE
+
+The file in this directory is the same artwork, with the XML declaration,
+comments and indentation stripped so it ships smaller (495.5 KB -> 490.8 KB).
+Its geometry is unchanged.
+
+It is used, unmodified in shape, as the wallpaper doodle layer by the
+"telegram" and "telegram-dark" themes in app/telegram.css.

@@ -110,7 +110,8 @@ caches it in a `theme` cookie for instant first paint:
     (1.5rem radius, 1rem inset, faint shadow) and the contact header is a
     floating white pill (2rem radius, 3rem high) over the chat wallpaper;
   - Web A's current default light wallpaper (green `#bdcd8c` → `#c5d3b0`
-    gradient with faint white doodles, soft-light at ~34%);
+    four-point gradient with the client's own doodle tile blended
+    soft-light at 50%);
   - Roboto-first 16px type, 1rem chat-list rows with 3.375rem peer avatars,
     hairline dividers, a solid blue selected row and a floating round blue
     new-chat button in the chat list;
@@ -123,11 +124,29 @@ caches it in a `theme` cookie for instant first paint:
     separate 3rem round blue paper-plane send button over the wallpaper;
   - Web A menus, dialogs (2rem radius, uppercase accent pills), forms and
     toasts.
-- **Telegram dark** — the same Telegram replica in Web A's night palette
-  (purple `#8774e1` accent, `#212121` islands and incoming bubbles,
-  `#766ac8` outgoing bubbles, near-black `#0f0f0f` wallpaper with faint
-  doodles), taken from Web A's own dark theme (`night.html`). It shares every
-  layout rule with Telegram above — only the colors change.
+- **Telegram dark** — the same Telegram replica in Web A's night palette,
+  read from the client's own dark tokens (`themes.json`,
+  `src/util/theme.ts`, `night.html`): the `#8774e1` accent, `#212121`
+  surfaces and incoming bubbles, `#766ac8` outgoing bubbles with white
+  secondary text (`#ffffffcc`, links included, as the client derives them),
+  `#303030` borders, `#5b5b5a` input outlines with the purple focus ring,
+  `#aaaaaa` secondary text, and the `#8774e1` code/link color on
+  `#00000080`. The wallpaper is the client's own doodle pattern
+  (`src/assets/pattern.svg`, shipped as `public/tg-pattern.svg`) composited
+  as its *masked night pattern*: the four-point gradient
+  (`#4f5bd5 → #962fbf → #dd6cb9 → #fec496`) at 50% opacity shows only
+  through the doodle cut-outs of a near-black sheet, so the night chat is
+  black with faintly glowing doodles. Dialog and form chrome
+  (`#212121` glass, `#5b5b5a` fields, `25%` black backdrop) and the send
+  button (2.5rem, 1.25rem radius, disabled in `#2c2c2c`) follow the same
+  night tokens. It shares every layout rule with Telegram above — only the
+  colors and the wallpaper compositing change.
+
+  The light Telegram theme uses the client's light wallpaper in the same
+  way: the `#bdcd8c → #8eba89 → #83b28f → #c5d3b0` gradient with the same
+  doodles blended `soft-light` at 50%, and light bubbles whose metadata and
+  links match what `buildBubblePalette` derives (incoming white, outgoing
+  `#e1ffc7`, links `#3390ec`, metadata `#525252cc`, accent `#45af54`).
 
   Only the Telegram themes (light and dark) show the chat header and
   per-message times; the other themes hide them. They also speak Telegram's
