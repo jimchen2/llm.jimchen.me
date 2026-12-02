@@ -49,6 +49,7 @@ https://github.com/jimchen2/llm.jimchen.me/raw/refs/heads/master/public/annoying
 
 - A separate file to call the LLM. Minimal and fast interface
 - User can set a default model, no default system instructions. User provides the API, but all the endpoints are in the backend, enter sends the message in the frontend, autofocus on page load, stream the message, no pictures for now, parse the output with `vscode/markdown-it-katex`
+  - If KaTeX or Markdown rendering fails, only that message is shown as its original plain text, preserving line breaks and spacing. Other messages still render normally.
 - User can copy (purely on frontend), edit, branch, and delete any messages by user or bot, user can copy the specific code snippets
   - Sticky header: the model name and the message actions stay pinned to the top of the chat pane while a long message scrolls past (the Telegram themes keep only the sender line and move the actions into a right-click / single-tap menu)
   - Delete: Delete means deleting only the one message and not deleting anything else
