@@ -28,7 +28,6 @@ export default function Sidebar({
   activeConversation, 
   handleNewChat, 
   loadMessages, 
-  handleDeleteConversation, 
   setShowSettings,
   dbToken,
   loadMore,
@@ -175,15 +174,6 @@ export default function Sidebar({
                 >
                   <ArchiveIcon unarchive={isArchivedRow} />
                 </Button>
-                <Button 
-                  variant="link" 
-                  className="p-0 text-white-50 text-decoration-none fs-5 chat-row-action" 
-                  onClick={(e) => handleDeleteConversation(e, c.id)}
-                  title="Delete"
-                  aria-label="Delete this conversation"
-                >
-                  &times;
-                </Button>
               </ListGroup.Item>
             );
           })}
@@ -214,7 +204,6 @@ export default function Sidebar({
             onClose={() => setMenu(null)}
             onArchive={() => onArchiveConversation(target.id)}
             onUnarchive={() => onUnarchiveConversation(target.id)}
-            onDelete={() => handleDeleteConversation({ stopPropagation: () => {} }, target.id)}
           />
         );
       })()}

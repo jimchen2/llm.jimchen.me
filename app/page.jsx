@@ -500,19 +500,6 @@ export default function App({ routeMode = "default" }) {
     }));
   };
 
-  const handleDeleteConversation = async (e, id) => {
-    e.stopPropagation();
-    if (!confirm("Delete this entire conversation?")) return;
-    await fetch("/api/conversations", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json", "x-db-token": settings.dbToken },
-      body: JSON.stringify({ id }),
-    });
-    setConversations((prev) => prev.filter((c) => c.id !== id));
-    setHiddenConversations((prev) => prev.filter((c) => c.id !== id));
-    if (activeConversation === id) handleNewChat();
-  };
-
   const saveSettings = async () => {
     try {
       const resolvedTheme = normalizeTheme(settings.theme ?? readActiveTheme());
@@ -831,7 +818,6 @@ export default function App({ routeMode = "default" }) {
           activeConversation={activeConversation}
           handleNewChat={handleNewChat}
           loadMessages={loadMessages}
-          handleDeleteConversation={handleDeleteConversation}
           setShowSettings={handleOpenSettings}
           dbToken={settings.dbToken}
           loadMore={() => loadConversations(settings.dbToken, conversations.length)}
@@ -860,7 +846,6 @@ export default function App({ routeMode = "default" }) {
             activeConversation={activeConversation}
             handleNewChat={handleNewChat}
             loadMessages={loadMessages}
-            handleDeleteConversation={handleDeleteConversation}
             setShowSettings={handleOpenSettings}
             dbToken={settings.dbToken}
             loadMore={() => loadConversations(settings.dbToken, conversations.length)}
