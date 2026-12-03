@@ -16,6 +16,7 @@ const ArchiveIcon = () => (
 export default function SettingsModal({
   show,
   onHide,
+  onExited,
   settings,
   setSettings,
   onSave,
@@ -45,9 +46,14 @@ export default function SettingsModal({
 
   // When Ctrl+Shift+P opens the dialog, pop the Mode dropdown open inside
   // Settings right away so the user can pick a mode with the mouse instead of
-  // using the number keys.
+  // using the number keys. Close it whenever the dialog closes so reopening
+  // Settings from the sidebar doesn't inherit a stale open state.
   useEffect(() => {
-    if (!show || !openModeDropdown) return;
+    if (!show) {
+      setModeDropdownOpen(false);
+      return;
+    }
+    if (!openModeDropdown) return;
     // Wait a tick for the modal to mount before opening the dropdown.
     const timer = setTimeout(() => setModeDropdownOpen(true), 60);
     return () => clearTimeout(timer);
@@ -91,7 +97,19 @@ export default function SettingsModal({
     // sending messages works from a phone as well (the gate is disabled).
     const isRandom = newMode === 'random';
 
-    setSettings({ ...settings, mode: newMode });
+    setSettings((prev) => ({ ...prev, mode: newMode }));
+
+    // Stay on the current page when switching to default on '/'.
+    const staysOnRoute =
+      newMode !== 'grammar' &&
+      newMode !== 'practical' &&
+      !isRandom &&
+      routeMode === 'default';
+
+    if (staysOnRoute) {
+      setModeDropdownOpen(false);
+      onHide?.();
+    }
 
     if (settings.dbToken) {
       try {
@@ -145,25 +163,42 @@ export default function SettingsModal({
     const onKeyDown = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       const newMode = MODE_BY_KEY[e.key];
-      if (!newMode || newMode === (settings.mode || 'default')) return;
+      if (!newMode) return;
       const target = e.target;
       const tag = target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return;
       e.preventDefault();
+      setModeDropdownOpen(false);
+      if (newMode === (settings.mode || 'default')) {
+        onHide?.();
+        return;
+      }
       switchMode(newMode);
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [show, settings, routeMode, randomModeAvailable]);
+  }, [show, settings, routeMode, randomModeAvailable, onHide]);
 
   return (
-    <Modal show={show} onHide={onHide} centered>
+    <Modal
+      show={show}
+      onHide={onHide}
+      onExited={onExited}
+      enforceFocus={show}
+      restoreFocus={false}
+      centered
+    >
       <Modal.Header closeButton>
         <Modal.Title>Settings</Modal.Title>
       </Modal.Header>
       <Modal.Body>
-        <Form>
+        <Form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSave?.();
+          }}
+        >
           <Form.Group className="mb-3">
             <Form.Label className="fw-bold" htmlFor="theme-select">Theme</Form.Label>
             <Form.Select
@@ -193,7 +228,7 @@ export default function SettingsModal({
           <Form.Group className="mb-3">
             <Form.Label className="fw-bold">Mode</Form.Label>
             <Dropdown
-              show={modeDropdownOpen}
+              show={show && modeDropdownOpen}
               onToggle={(isOpen) => setModeDropdownOpen(isOpen)}
             >
               <Dropdown.Toggle

@@ -1,7 +1,7 @@
 // app/page.jsx
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Container, Button, Form, InputGroup, Offcanvas, Modal } from "react-bootstrap";
 import Sidebar from "../components/Sidebar";
 import SettingsModal from "../components/SettingsModal";
@@ -27,9 +27,21 @@ import { readActiveTheme } from "../lib/useActiveTheme";
 // Placeholder sent in x-db-token while the server runs in test mode (TEST_MODE=true).
 const TEST_MODE_TOKEN = "test-mode";
 
-const ChatInput = ({ onSend, placeholder, disabled = false }) => {
+const ChatInput = ({ onSend, placeholder, disabled = false, inputRef }) => {
   const [input, setInput] = useState("");
   const textareaRef = useRef(null);
+
+  const setRefs = useCallback(
+    (node) => {
+      textareaRef.current = node;
+      if (typeof inputRef === "function") {
+        inputRef(node);
+      } else if (inputRef) {
+        inputRef.current = node;
+      }
+    },
+    [inputRef]
+  );
 
   const submitMessage = () => {
     if (disabled || !input.trim()) return;
@@ -48,7 +60,7 @@ const ChatInput = ({ onSend, placeholder, disabled = false }) => {
   return (
     <InputGroup>
       <Form.Control
-        ref={textareaRef}
+        ref={setRefs}
         as="textarea"
         rows={1}
         className="shadow-none border-secondary fs-5"
@@ -152,6 +164,46 @@ export default function App({ routeMode = "default" }) {
   const randomReadOnly = modeIsReadOnlyOnDevice(mode, isComputer);
 
   const endOfMessagesRef = useRef(null);
+  const chatInputRef = useRef(null);
+  const showSettingsRef = useRef(showSettings);
+  const showAuthModalRef = useRef(showAuthModal);
+  showSettingsRef.current = showSettings;
+  showAuthModalRef.current = showAuthModal;
+
+  const focusChatInput = useCallback(() => {
+    const el = chatInputRef.current;
+    if (el && !el.disabled) {
+      el.focus();
+    }
+  }, []);
+
+  const prevShowSettingsRef = useRef(false);
+  useEffect(() => {
+    const wasOpen = prevShowSettingsRef.current;
+    prevShowSettingsRef.current = showSettings;
+    if (wasOpen && !showSettings && !showAuthModal) {
+      focusChatInput();
+    }
+  }, [showSettings, showAuthModal, focusChatInput]);
+
+  const prevShowAuthModalRef = useRef(false);
+  useEffect(() => {
+    const wasOpen = prevShowAuthModalRef.current;
+    prevShowAuthModalRef.current = showAuthModal;
+    if (wasOpen && !showAuthModal && !showSettings) {
+      focusChatInput();
+    }
+  }, [showAuthModal, showSettings, focusChatInput]);
+
+  const handleModalExited = useCallback(() => {
+    setTimeout(() => {
+      if (showSettingsRef.current || showAuthModalRef.current) return;
+      const active = document.activeElement;
+      if (!active || active === document.body || active.closest?.(".modal")) {
+        focusChatInput();
+      }
+    }, 0);
+  }, [focusChatInput]);
 
   const fetchRemoteSettings = async (token) => {
     try {
@@ -190,6 +242,7 @@ export default function App({ routeMode = "default" }) {
   };
 
   const handleOpenSettings = async () => {
+    setShowMobileMenu(false);
     if (settings.dbToken) {
       // Refresh model and theme from server, but don't reset mode — mode is
       // per-conversation and only resets on page refresh or new chat.
@@ -219,6 +272,11 @@ export default function App({ routeMode = "default" }) {
     }
     setShowSettings(true);
   };
+
+  const handleHideSettings = useCallback(() => {
+    setShowSettings(false);
+    setOpenModeDropdown(false);
+  }, []);
 
   // Ctrl+Shift+P toggles the settings dialog (the "settings mode"). While it
   // is open, 1/2/3 switch the common modes; 4 selects random mode (available on
@@ -498,6 +556,7 @@ export default function App({ routeMode = "default" }) {
       ...prev,
       mode: routeMode === "default" ? prev.mode : routeMode,
     }));
+    focusChatInput();
   };
 
   const saveSettings = async () => {
@@ -521,6 +580,7 @@ export default function App({ routeMode = "default" }) {
         return;
       }
       setShowSettings(false);
+      setOpenModeDropdown(false);
     } catch (err) {
       alert(`Error updating settings: ${err.message}`);
     }
@@ -772,7 +832,15 @@ export default function App({ routeMode = "default" }) {
   return (
     <Container fluid className="chat-app-root p-0 overflow-hidden d-flex" style={{ height: "100dvh" }}>
       {/* Access Password Prompt Modal */}
-      <Modal show={showAuthModal} backdrop="static" keyboard={false} centered>
+      <Modal
+        show={showAuthModal}
+        backdrop="static"
+        keyboard={false}
+        enforceFocus={showAuthModal}
+        restoreFocus={false}
+        onExited={handleModalExited}
+        centered
+      >
         <Modal.Header>
           <Modal.Title>Access Required</Modal.Title>
         </Modal.Header>
@@ -833,6 +901,7 @@ export default function App({ routeMode = "default" }) {
         show={showMobileMenu}
         onHide={() => setShowMobileMenu(false)}
         placement="start"
+        restoreFocus={false}
         className="chat-mobile-sidebar bg-dark text-light w-75"
       >
         <Offcanvas.Header closeButton closeVariant="white">
@@ -857,10 +926,8 @@ export default function App({ routeMode = "default" }) {
 
       <SettingsModal
         show={showSettings}
-        onHide={() => {
-          setShowSettings(false);
-          setOpenModeDropdown(false);
-        }}
+        onHide={handleHideSettings}
+        onExited={handleModalExited}
         settings={settings}
         setSettings={setSettings}
         onSave={saveSettings}
@@ -957,6 +1024,7 @@ export default function App({ routeMode = "default" }) {
               // Re-mount when the UI mode becomes known so the placeholder is
               // right from the first paint instead of updating in place.
               key={`${activeConversation || "new-chat"}:${uiMode ?? "pending"}`}
+              inputRef={chatInputRef}
               onSend={(text) => sendMessage(text)}
               placeholder={
                 randomReadOnly
