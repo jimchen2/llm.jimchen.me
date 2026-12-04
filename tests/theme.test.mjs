@@ -248,5 +248,14 @@ test('the doodle tile is shipped and the stylesheet references it', () => {
   const svg = readFileSync(new URL('../public/tg-pattern.svg', import.meta.url), 'utf8');
   assert.match(svg, /viewBox="0 0 1440 2960"/);
   assert.ok(svg.includes('<path'), 'the tile carries doodle paths');
-  assert.match(telegramCss, /mask-composite: add, exclude/);
+
+  // CSS mask-composite evaluates bottom-to-top: the two bottom doodle layers
+  // add together first, then the top full-viewport sheet excludes that union.
+  const darkPattern = palette('html[data-theme="telegram-dark"] body::after');
+  assert.match(
+    darkPattern,
+    /mask-image:\s*linear-gradient\(#000, #000\),\s*var\(--tg-pattern-tile\),\s*var\(--tg-pattern-tile\);/,
+  );
+  assert.match(darkPattern, /-webkit-mask-composite: xor, source-over;/);
+  assert.match(darkPattern, /mask-composite: exclude, add;/);
 });
