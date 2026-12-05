@@ -1114,6 +1114,12 @@ html[data-theme="telegram-dark"] body::after {
   background-color: #f68136;
 }
 
+/* The mode is not known yet (the saved settings request is still in flight):
+   a muted circle with no glyph instead of a wrong-mode color and icon. */
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-avatar-pending {
+  background-color: var(--tg-icon-secondary);
+}
+
 /* Chat-list avatars are Web A's 3.375rem "large" peer avatar. */
 :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-row-avatar {
   width: 3.375rem;

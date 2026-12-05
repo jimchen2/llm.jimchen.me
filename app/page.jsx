@@ -217,8 +217,9 @@ export default function App({ routeMode = "default" }) {
         // The root route can use the saved mode directly. Don't force a full
         // page navigation to /russian or /practical just to learn the mode —
         // the route and the settings request are enough to initialize the UI.
-        // A saved random mode applies on every device; it is only read-only
-        // where randomReadOnly is true.
+        // A mode-specific route keeps its own mode in the Mode dropdown; the
+        // header/label below waits for this request (modeResolved) before it
+        // names a mode, so nothing shows "Coding mode" in the meantime.
         const initialMode =
           typeof window !== "undefined" && window.location.pathname === "/"
             ? data.settings.mode || routeMode
@@ -237,6 +238,10 @@ export default function App({ routeMode = "default" }) {
       setModeResolved(true);
       return true;
     } catch {
+      // A failed request (bad password, network) must not leave the UI stuck
+      // waiting for a mode that will never arrive: fall back to the route's
+      // mode so the header and composer can render.
+      setModeResolved(true);
       return false;
     }
   };
@@ -328,13 +333,18 @@ export default function App({ routeMode = "default" }) {
   useEffect(() => {
     setIsComputer(isComputerDevice());
 
-    // In test mode (TEST_MODE=true on the server) no password is needed. Skip
-    // the prompt and use a placeholder token, which is never stored locally.
+    // In test mode (TEST_MODE=true on the server) no password is needed: a
+    // placeholder token is used and never stored locally. Test mode is checked
+    // first, before asking the browser for the saved password, so the header
+    // and composer can render immediately while settings arrive.
     fetch("/api/test-mode")
       .then((r) => (r.ok ? r.json() : { testMode: false }))
       .catch(() => ({ testMode: false }))
       .then(({ testMode }) => {
         if (testMode) {
+          // Test mode needs no password: show the composer right away and let
+          // the settings request fill in the model and theme. Nothing about
+          // the mode is guessed; it is resolved once the request returns.
           setSettings((prev) => ({ ...prev, dbToken: TEST_MODE_TOKEN }));
           initializeApp(TEST_MODE_TOKEN);
           fetchRemoteSettings(TEST_MODE_TOKEN);
@@ -343,6 +353,10 @@ export default function App({ routeMode = "default" }) {
 
         const savedToken = localStorage.getItem("db_access_token");
         if (!savedToken) {
+          // No saved password: nothing is known about the saved mode, and the
+          // password prompt is up. Resolve to the route's own mode so the UI
+          // behind the prompt is complete instead of staying blank.
+          setModeResolved(true);
           setShowAuthModal(true);
         } else {
           // The token is already stored locally; make it available to the UI and
@@ -950,14 +964,22 @@ export default function App({ routeMode = "default" }) {
             keep their original layout without it. */}
         <div className="chat-header align-items-center">
           {/* The contact-bar avatar shows the conversation's mode, matching the
-              row it was opened from in the chat list. */}
-          <ChatAvatar mode={mode} className="chat-header-avatar" />
+              row it was opened from in the chat list. Until the saved mode is
+              known (uiMode === null) both the avatar and the label stay
+              neutral, so the header never paints "Coding mode" first and then
+              swaps to the real mode a moment later. */}
+          <ChatAvatar mode={uiMode} className="chat-header-avatar" />
           <div className="chat-header-text">
             <div className="chat-header-title">{settings.model || 'Chat'}</div>
+            {/* The line stays in place (an empty, non-breaking space) while the
+                mode is unknown so the contact bar keeps its height and the
+                title does not jump once the label arrives. */}
             <div className="chat-header-status">
-              {`${getModeLabel(mode)}${activePath.length > 0
-                ? ` · ${activePath.length} message${activePath.length === 1 ? '' : 's'}`
-                : ''}`}
+              {uiMode === null
+                ? "\u00A0"
+                : `${getModeLabel(uiMode)}${activePath.length > 0
+                    ? ` · ${activePath.length} message${activePath.length === 1 ? '' : 's'}`
+                    : ''}`}
             </div>
           </div>
         </div>
