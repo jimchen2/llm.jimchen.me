@@ -32,15 +32,20 @@ const MODE_ICONS = {
 };
 
 export default function ChatAvatar({ mode, className = "" }) {
-  const key = normalizeMode(mode);
+  // A null/undefined mode means "not known yet": draw a neutral circle with no
+  // glyph instead of assuming the default (coding) mode, so the avatar never
+  // shows the wrong color before the saved settings arrive.
+  const key = mode == null || mode === "" ? "pending" : normalizeMode(mode);
   return (
     <span
       className={`chat-avatar chat-avatar-${key}${className ? ` ${className}` : ""}`}
       aria-hidden="true"
     >
-      <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
-        {MODE_ICONS[key]}
-      </svg>
+      {MODE_ICONS[key] ? (
+        <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+          {MODE_ICONS[key]}
+        </svg>
+      ) : null}
     </span>
   );
 }

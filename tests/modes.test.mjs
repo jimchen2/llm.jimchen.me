@@ -115,13 +115,18 @@ test('short conversation context is capped at the latest ten messages', () => {
 
 // The Telegram theme labels a conversation with the kind of chat it is, both
 // on its chat-list row and in the contact bar, so every mode needs a name and
-// an unknown/missing mode falls back to the default one.
-test('every mode has a display label, unknown modes fall back to default', () => {
+// an unknown mode falls back to the default one. A mode that is null/undefined
+// or empty means "not resolved yet" (the saved settings request is still in
+// flight) and gets no label at all, so the header never paints "Coding mode"
+// for a moment and then switches to the real mode.
+test('every mode has a display label, unresolved and unknown modes stay neutral', () => {
   assert.equal(getModeLabel('default'), 'Coding mode');
   assert.equal(getModeLabel('grammar'), 'Russian mode');
   assert.equal(getModeLabel('practical'), 'Short conversation mode');
   assert.equal(getModeLabel('random'), 'Random mode');
-  assert.equal(getModeLabel(undefined), 'Coding mode');
+  assert.equal(getModeLabel(undefined), '');
+  assert.equal(getModeLabel(null), '');
+  assert.equal(getModeLabel(''), '');
   assert.equal(getModeLabel('nonsense'), 'Coding mode');
 });
 
