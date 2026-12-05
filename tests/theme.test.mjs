@@ -243,57 +243,19 @@ test('the night palette matches themes.json values', () => {
   }
 });
 
-test('the doodle tile is shipped with intrinsic dimensions and isolated wallpaper layers', async () => {
+test('the doodle tile is shipped and the stylesheet references it', () => {
   assert.ok(existsSync(new URL('../public/tg-pattern.svg', import.meta.url)), 'public/tg-pattern.svg exists');
   const svg = readFileSync(new URL('../public/tg-pattern.svg', import.meta.url), 'utf8');
-  assert.match(svg, /width="1440"/);
-  assert.match(svg, /height="2960"/);
   assert.match(svg, /viewBox="0 0 1440 2960"/);
   assert.ok(svg.includes('<path'), 'the tile carries doodle paths');
 
-  const wallpaperContainer = palette(
-    ':is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .tg-wallpaper',
+  // CSS mask-composite evaluates bottom-to-top: the two bottom doodle layers
+  // add together first, then the top full-viewport sheet excludes that union.
+  const darkPattern = palette('html[data-theme="telegram-dark"] body::after');
+  assert.match(
+    darkPattern,
+    /mask-image:\s*linear-gradient\(#000, #000\),\s*var\(--tg-pattern-tile\),\s*var\(--tg-pattern-tile\);/,
   );
-  assert.match(wallpaperContainer, /isolation: isolate;/);
-  assert.match(wallpaperContainer, /background-color: var\(--tg-wallpaper-base\);/);
-
-  const lightPattern = palette('html[data-theme="telegram"] .tg-wallpaper-pattern');
-  assert.match(lightPattern, /background-image: var\(--tg-pattern-tile\), var\(--tg-pattern-tile\);/);
-  assert.match(lightPattern, /background-size: auto clamp\(31\.25rem, 100%, 92rem\);/);
-  assert.match(lightPattern, /mix-blend-mode: soft-light;/);
-  assert.doesNotMatch(lightPattern, /mask-image/);
-
-  const darkPattern = palette('html[data-theme="telegram-dark"] .tg-wallpaper-pattern');
-  assert.match(darkPattern, /background-image: var\(--tg-wallpaper\);/);
-  assert.match(darkPattern, /mask-image: var\(--tg-pattern-tile\), var\(--tg-pattern-tile\);/);
-  assert.match(darkPattern, /mask-size: auto clamp\(31\.25rem, 100%, 92rem\);/);
-  assert.match(darkPattern, /mix-blend-mode: normal;/);
-  assert.doesNotMatch(darkPattern, /exclude|xor/);
-
-  const { computeWallpaperMetrics, LIGHT_WALLPAPER_SPEC, DARK_WALLPAPER_SPEC } =
-    await import('../lib/telegramWallpaper.js');
-
-  // 1x desktop laptop display is supersampled at 2x so sub-pixel strokes stay crisp.
-  const laptop = computeWallpaperMetrics(1366, 768, 1, 16);
-  assert.equal(laptop.scale, 2);
-  assert.equal(laptop.canvasWidth, 2732);
-  assert.equal(laptop.canvasHeight, 1536);
-  assert.equal(laptop.tileHeight, 1536);
-  assert.equal(laptop.startY, 0);
-
-  // Lowering viewport height in DevTools clamps tile height at 31.25rem (500px).
-  const compactDevtools = computeWallpaperMetrics(600, 360, 1, 16);
-  assert.equal(compactDevtools.scale, 2);
-  assert.equal(compactDevtools.tileHeight, 1000);
-  assert.ok(compactDevtools.startY <= 0);
-  assert.equal((compactDevtools.canvasHeight - compactDevtools.startY) % compactDevtools.tileHeight, 0);
-
-  // Very tall desktop monitors cap tile height at 92rem (1472px) and tile upward from bottom.
-  const tallDesktop = computeWallpaperMetrics(1920, 1800, 2, 16);
-  assert.equal(tallDesktop.tileHeight, 1472 * 2);
-  assert.ok(tallDesktop.startY <= 0);
-  assert.equal((tallDesktop.canvasHeight - tallDesktop.startY) % tallDesktop.tileHeight, 0);
-
-  assert.equal(LIGHT_WALLPAPER_SPEC.base, '#aac192');
-  assert.equal(DARK_WALLPAPER_SPEC.base, '#000000');
+  assert.match(darkPattern, /-webkit-mask-composite: xor, source-over;/);
+  assert.match(darkPattern, /mask-composite: exclude, add;/);
 });

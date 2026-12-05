@@ -523,24 +523,10 @@ html[data-theme="telegram-dark"] {
  * Web A blends a live four-point WebGL gradient; the same resting blend (the
  * shader's swirl of the four colour points) is approximated here with
  * fixed-position radial gradients so the washed look survives as plain CSS.
- * Both the immediate SSR/CSS layers and the DPR-supersampled 2D canvas
- * (`TelegramWallpaper`) live inside a dedicated `isolation: isolate`
- * `.tg-wallpaper` container:
- *
- *   - keeping the gradient and pattern inside `.tg-wallpaper` (`isolation:
- *     isolate` + opaque `--tg-wallpaper-base`) avoids root-backdrop
- *     `mix-blend-mode` failures over a transparent `body` (`overflow-x:
- *     hidden`);
- *   - the light CSS layer paints `tg-pattern.svg` directly via
- *     `background-image` (no `mask-image` + `mix-blend-mode` on the same
- *     element, and no prefixed/unprefixed `mask-composite` collision);
- *   - the dark CSS layer paints the 50%-opacity night gradient inside
- *     `.tg-wallpaper-pattern` masked directly to the doodles over `#000000`
- *     (`mix-blend-mode: normal`, no `exclude`/`xor` composite);
- *   - once hydrated, `TelegramWallpaper` rasterizes `tg-pattern.svg` (with
- *     explicit `width="1440" height="2960"`, `MIN_PATTERN_VIEW_HEIGHT =
- *     500px`, `DRAW_PASSES = 2`, and >=2x supersampling on 1x desktop
- *     displays) onto `.tg-wallpaper-canvas` as self-contained opaque pixels.
+ * The doodle layer is a fixed full-viewport piece anchored bottom-centre,
+ * like the client's pattern tile. It lives on its own layers (body::before
+ * for the gradient, body::after for the pattern) so the app's grid and
+ * stacking contexts cannot clip it.
  */
 
 html[data-theme="telegram"] {
@@ -551,122 +537,86 @@ html[data-theme="telegram-dark"] {
   background-color: #000000;
 }
 
-.tg-wallpaper {
-  display: none;
-}
-
-:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .tg-wallpaper {
-  display: block;
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) body::before {
+  content: "";
   position: fixed;
   z-index: 0;
   inset: 0;
-  overflow: hidden;
+  background-color: var(--tg-wallpaper-base);
+  background-image: var(--tg-wallpaper);
+  background-size: var(--tg-wallpaper-size);
+  background-position: center;
+  background-repeat: no-repeat;
   pointer-events: none;
-  isolation: isolate;
-  background-color: var(--tg-wallpaper-base);
 }
 
-:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .tg-wallpaper-gradient {
-  position: absolute;
+/* The doodle layer. Web A draws the pattern onto a canvas — twice
+   (`DRAW_PASSES`), so thin strokes keep their coverage — and composites it:
+
+     light: the raw pattern (its paths are filled black) at 50% opacity with
+            `mix-blend-mode: soft-light`, i.e. softly darkened doodles on the
+            green gradient;
+     dark:  the same canvas filled with the night base colour (#000000) and
+            the doodles removed with `destination-out`, then drawn at full
+            opacity — a black sheet with doodle-shaped holes that reveal the
+            50%-opacity gradient.
+
+   Both are expressed here with a masked black layer: the light mode masks
+   *to* the doodles, the dark mode masks them *out* (`mask-composite:
+   exclude`), which is the same subtraction the canvas performs. The doodles
+   are drawn twice like the canvas does, using two identical mask layers, so
+   their antialiased edges gain the same extra coverage. */
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) body::after {
+  content: "";
+  position: fixed;
+  z-index: 0;
   inset: 0;
-  background-color: var(--tg-wallpaper-base);
-  background-image: var(--tg-wallpaper);
-  background-size: var(--tg-wallpaper-size);
-  background-position: center;
-  background-repeat: no-repeat;
-}
-
-/* Light doodle layer (immediate SSR / CSS fallback before canvas handoff):
-   `tg-pattern.svg` already consists of black (#000) paths on a transparent
-   field, so `background-image` paints it directly without combining
-   `mask-image` and `mix-blend-mode` on the same element. */
-html[data-theme="telegram"] .tg-wallpaper-pattern {
-  position: absolute;
-  inset: 0;
-  background-image: var(--tg-pattern-tile), var(--tg-pattern-tile);
-  background-position: left bottom;
-  background-repeat: repeat;
-  background-size: auto 100%;
-  background-size: auto clamp(31.25rem, 100%, 92rem);
-  opacity: 0.5;
-  mix-blend-mode: soft-light;
-}
-
-@media (max-resolution: 1.5dppx) {
-  html[data-theme="telegram"] .tg-wallpaper-pattern {
-    background-image:
-      var(--tg-pattern-tile),
-      var(--tg-pattern-tile),
-      var(--tg-pattern-tile);
-  }
-}
-
-/* Dark doodle layer (immediate SSR / CSS fallback before canvas handoff):
-   painting the 50%-opacity night gradient inside `.tg-wallpaper-pattern`
-   masked directly to the doodles over `.tg-wallpaper`'s `#000000` base is
-   algebraically identical to cutting doodle holes out of a black sheet over a
-   50%-opacity gradient, while keeping `mix-blend-mode: normal` and avoiding
-   3-layer `mask-composite: exclude` / `-webkit-mask-composite: xor`. */
-html[data-theme="telegram-dark"] .tg-wallpaper-gradient {
-  display: none;
-}
-
-html[data-theme="telegram-dark"] .tg-wallpaper-pattern {
-  position: absolute;
-  inset: 0;
-  background-image: var(--tg-wallpaper);
-  background-size: var(--tg-wallpaper-size);
-  background-position: center;
-  background-repeat: no-repeat;
+  background: #000000;
   -webkit-mask-image: var(--tg-pattern-tile), var(--tg-pattern-tile);
   mask-image: var(--tg-pattern-tile), var(--tg-pattern-tile);
   -webkit-mask-position: left bottom;
   mask-position: left bottom;
   -webkit-mask-repeat: repeat;
   mask-repeat: repeat;
-  -webkit-mask-size: auto 100%;
-  mask-size: auto 100%;
-  -webkit-mask-size: auto clamp(31.25rem, 100%, 92rem);
-  mask-size: auto clamp(31.25rem, 100%, 92rem);
+  -webkit-mask-size: auto min(100%, 92rem);
+  mask-size: auto min(100%, 92rem);
+  /* Two identical doodle layers composite with `add` by default; the
+     explicit declaration documents the canvas's second pass. */
+  -webkit-mask-composite: source-over;
+  mask-composite: add;
+  pointer-events: none;
   opacity: 0.5;
-  mix-blend-mode: normal;
+  mix-blend-mode: soft-light;
 }
 
-@media (max-resolution: 1.5dppx) {
-  html[data-theme="telegram-dark"] .tg-wallpaper-pattern {
-    -webkit-mask-image:
-      var(--tg-pattern-tile),
-      var(--tg-pattern-tile),
-      var(--tg-pattern-tile);
-    mask-image:
-      var(--tg-pattern-tile),
-      var(--tg-pattern-tile),
-      var(--tg-pattern-tile);
-  }
+/* The masked night pattern: keep everything *except* the doodles. */
+html[data-theme="telegram-dark"] body::before {
+  opacity: 0.5;
 }
 
-.tg-wallpaper-canvas {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-}
-
-:is(html[data-theme="telegram"], html[data-theme="telegram-dark"])
-  .tg-wallpaper[data-canvas-ready="true"]
-  > .tg-wallpaper-gradient,
-:is(html[data-theme="telegram"], html[data-theme="telegram-dark"])
-  .tg-wallpaper[data-canvas-ready="true"]
-  > .tg-wallpaper-pattern {
-  display: none;
-}
-
-:is(html[data-theme="telegram"], html[data-theme="telegram-dark"])
-  .tg-wallpaper[data-canvas-ready="true"]
-  > .tg-wallpaper-canvas {
+html[data-theme="telegram-dark"] body::after {
+  /* CSS mask-composite evaluates bottom-to-top: the two bottom doodle layers
+     are added together first (matching the canvas's two passes), and the
+     top full-viewport sheet is excluded from that union — leaving solid
+     black everywhere except the doodle cutouts. */
+  -webkit-mask-image:
+    linear-gradient(#000, #000),
+    var(--tg-pattern-tile),
+    var(--tg-pattern-tile);
+  mask-image:
+    linear-gradient(#000, #000),
+    var(--tg-pattern-tile),
+    var(--tg-pattern-tile);
+  -webkit-mask-position: 0 0, left bottom, left bottom;
+  mask-position: 0 0, left bottom, left bottom;
+  -webkit-mask-repeat: no-repeat, repeat, repeat;
+  mask-repeat: no-repeat, repeat, repeat;
+  -webkit-mask-size: 100% 100%, auto min(100%, 92rem), auto min(100%, 92rem);
+  mask-size: 100% 100%, auto min(100%, 92rem), auto min(100%, 92rem);
+  -webkit-mask-composite: xor, source-over;
+  mask-composite: exclude, add;
   opacity: 1;
+  mix-blend-mode: normal;
 }
 
 /* The app box is only the tray: the wallpaper layers paint the field, and
