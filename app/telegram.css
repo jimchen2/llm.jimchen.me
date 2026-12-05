@@ -459,10 +459,7 @@ html[data-theme="telegram-dark"] {
 
 :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) body {
   color: var(--tg-text);
-  /* Leave body transparent so html's wallpaper base (#aac192 / #000000)
-     shows underneath body::before (especially in telegram-dark, where
-     body::before is 0.5 opacity and must composite over #000000, not #212121). */
-  background: transparent;
+  background: var(--tg-background);
   font-family: var(--tg-font);
   font-size: 16px;
   line-height: 1.5;
@@ -576,8 +573,8 @@ html[data-theme="telegram-dark"] {
   mask-image: var(--tg-pattern-tile), var(--tg-pattern-tile);
   -webkit-mask-position: left bottom;
   mask-position: left bottom;
-  -webkit-mask-repeat: repeat;
-  mask-repeat: repeat;
+  -webkit-mask-repeat: repeat-x;
+  mask-repeat: repeat-x;
   -webkit-mask-size: auto min(100%, 92rem);
   mask-size: auto min(100%, 92rem);
   /* Two identical doodle layers composite with `add` by default; the
@@ -595,26 +592,25 @@ html[data-theme="telegram-dark"] body::before {
 }
 
 html[data-theme="telegram-dark"] body::after {
-  /* CSS mask-composite evaluates bottom-to-top: the two bottom doodle layers
-     are added together first (matching the canvas's two passes), and the
-     top full-viewport sheet is excluded from that union — leaving solid
-     black everywhere except the doodle cutouts. */
+  /* three mask layers: the doodle twice (added, matching the canvas's two
+     passes) and then the full-viewport sheet excluded from that union —
+     i.e. "everything except the doodles" */
   -webkit-mask-image:
-    linear-gradient(#000, #000),
     var(--tg-pattern-tile),
-    var(--tg-pattern-tile);
+    var(--tg-pattern-tile),
+    linear-gradient(#000, #000);
   mask-image:
-    linear-gradient(#000, #000),
     var(--tg-pattern-tile),
-    var(--tg-pattern-tile);
-  -webkit-mask-position: 0 0, left bottom, left bottom;
-  mask-position: 0 0, left bottom, left bottom;
-  -webkit-mask-repeat: no-repeat, repeat, repeat;
-  mask-repeat: no-repeat, repeat, repeat;
-  -webkit-mask-size: 100% 100%, auto min(100%, 92rem), auto min(100%, 92rem);
-  mask-size: 100% 100%, auto min(100%, 92rem), auto min(100%, 92rem);
-  -webkit-mask-composite: xor, source-over;
-  mask-composite: exclude, add;
+    var(--tg-pattern-tile),
+    linear-gradient(#000, #000);
+  -webkit-mask-position: left bottom, left bottom, 0 0;
+  mask-position: left bottom, left bottom, 0 0;
+  -webkit-mask-repeat: repeat-x, repeat-x, no-repeat;
+  mask-repeat: repeat-x, repeat-x, no-repeat;
+  -webkit-mask-size: auto min(100%, 92rem), auto min(100%, 92rem), 100% 100%;
+  mask-size: auto min(100%, 92rem), auto min(100%, 92rem), 100% 100%;
+  -webkit-mask-composite: source-over, xor;
+  mask-composite: add, exclude;
   opacity: 1;
   mix-blend-mode: normal;
 }
