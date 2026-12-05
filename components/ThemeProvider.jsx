@@ -2,7 +2,6 @@
 
 import { createContext, useEffect, useLayoutEffect } from "react";
 import { initializeTheme, normalizeTheme } from "../lib/theme";
-import TelegramWallpaper from "./TelegramWallpaper";
 
 export const InitialThemeContext = createContext("light");
 
@@ -17,7 +16,6 @@ export default function ThemeProvider({ initialTheme = "light", children }) {
 
   return (
     <InitialThemeContext.Provider value={normalizeTheme(initialTheme)}>
-      <TelegramWallpaper />
       {children}
     </InitialThemeContext.Provider>
   );
