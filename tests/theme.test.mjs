@@ -270,8 +270,27 @@ test('the doodle tile is shipped with intrinsic dimensions and isolated wallpape
   assert.match(darkPattern, /mix-blend-mode: normal;/);
   assert.doesNotMatch(darkPattern, /exclude|xor/);
 
-  const { computeWallpaperMetrics, LIGHT_WALLPAPER_SPEC, DARK_WALLPAPER_SPEC } =
-    await import('../lib/telegramWallpaper.js');
+  const {
+    computeWallpaperMetrics,
+    parseSvgPatternPaths,
+    LIGHT_WALLPAPER_SPEC,
+    DARK_WALLPAPER_SPEC,
+  } = await import('../lib/telegramWallpaper.js');
+
+  const parsed = parseSvgPatternPaths(svg);
+  assert.equal(parsed.width, 1440);
+  assert.equal(parsed.height, 2960);
+  assert.equal(parsed.paths.length, 745);
+  assert.ok(parsed.paths.every((d) => typeof d === 'string' && d.length > 0));
+
+  const singleQuoted = parseSvgPatternPaths(
+    `<svg viewBox="0 0 100 200"><path d='M0 0L10 10Z'/></svg>`,
+  );
+  assert.deepEqual(singleQuoted, {
+    width: 100,
+    height: 200,
+    paths: ['M0 0L10 10Z'],
+  });
 
   // 1x desktop laptop display is supersampled at 2x so sub-pixel strokes stay crisp.
   const laptop = computeWallpaperMetrics(1366, 768, 1, 16);
