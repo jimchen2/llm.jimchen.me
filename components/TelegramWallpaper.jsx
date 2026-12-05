@@ -10,11 +10,10 @@ import {
   PATTERN_URL,
   computeWallpaperMetrics,
   paintGradientField,
-  parseSvgPatternPaths,
   tilePatternFromBottomLeft,
 } from "../lib/telegramWallpaper";
 
-let cachedPatternSourcePromise = null;
+let cachedImagePromise = null;
 const lightTileCache = new Map();
 const darkTileCache = new Map();
 const MAX_TILE_CACHE_ENTRIES = 6;
@@ -30,62 +29,23 @@ function setBoundedCache(map, key, value) {
 }
 
 function loadPatternSvgImage() {
-  return new Promise((resolve, reject) => {
+  if (cachedImagePromise) return cachedImagePromise;
+
+  cachedImagePromise = new Promise((resolve, reject) => {
     const img = new Image();
     img.decoding = "async";
-    img.onload = () => {
-      const aspectRatio =
-        img.naturalWidth > 0 && img.naturalHeight > 0
-          ? img.naturalWidth / img.naturalHeight
-          : PATTERN_ASPECT_RATIO;
-      resolve({ kind: "image", img, aspectRatio });
+    img.onload = () => resolve(img);
+    img.onerror = (err) => {
+      cachedImagePromise = null;
+      reject(err);
     };
-    img.onerror = reject;
     img.src = PATTERN_URL;
   });
+
+  return cachedImagePromise;
 }
 
-async function loadPatternPaths() {
-  if (typeof Path2D !== "function" || typeof fetch !== "function") {
-    throw new Error("Path2D unavailable");
-  }
-  const res = await fetch(PATTERN_URL);
-  if (!res.ok) {
-    throw new Error(`Pattern fetch failed: ${res.status}`);
-  }
-  const svgText = await res.text();
-  const { width, height, paths } = parseSvgPatternPaths(svgText);
-  if (paths.length === 0) {
-    throw new Error("No SVG paths parsed");
-  }
-  const path2Ds = paths.map((d) => new Path2D(d));
-  return {
-    kind: "paths",
-    width,
-    height,
-    aspectRatio:
-      width > 0 && height > 0 ? width / height : PATTERN_ASPECT_RATIO,
-    path2Ds,
-  };
-}
-
-// Prefer fetching /tg-pattern.svg as text and building Canvas 2D Path2D vectors
-// directly so browsers that disable SVG-as-Image decoding (e.g. Microsoft Edge
-// Enhanced Security Mode or Firefox svg.disabled) still render crisp vectors.
-function loadPatternSource() {
-  if (cachedPatternSourcePromise) return cachedPatternSourcePromise;
-
-  cachedPatternSourcePromise = loadPatternPaths()
-    .catch(() => loadPatternSvgImage())
-    .catch((err) => {
-      cachedPatternSourcePromise = null;
-      throw err;
-    });
-
-  return cachedPatternSourcePromise;
-}
-
-function getLightTileCanvas(patternSource, tileWidth, tileHeight) {
+function getLightTileCanvas(img, tileWidth, tileHeight) {
   const key = `${tileWidth}x${tileHeight}`;
   const cached = lightTileCache.get(key);
   if (cached) return cached;
@@ -97,35 +57,20 @@ function getLightTileCanvas(patternSource, tileWidth, tileHeight) {
   if (!tctx) return null;
 
   tctx.clearRect(0, 0, tileWidth, tileHeight);
-  if (patternSource.kind === "paths") {
-    tctx.save();
-    tctx.scale(
-      tileWidth / patternSource.width,
-      tileHeight / patternSource.height
-    );
-    tctx.fillStyle = "#000000";
-    for (let pass = 0; pass < DRAW_PASSES; pass += 1) {
-      for (let i = 0; i < patternSource.path2Ds.length; i += 1) {
-        tctx.fill(patternSource.path2Ds[i]);
-      }
-    }
-    tctx.restore();
-  } else {
-    for (let pass = 0; pass < DRAW_PASSES; pass += 1) {
-      tctx.drawImage(patternSource.img, 0, 0, tileWidth, tileHeight);
-    }
+  for (let pass = 0; pass < DRAW_PASSES; pass += 1) {
+    tctx.drawImage(img, 0, 0, tileWidth, tileHeight);
   }
 
   setBoundedCache(lightTileCache, key, tile);
   return tile;
 }
 
-function getDarkSheetTileCanvas(patternSource, tileWidth, tileHeight) {
+function getDarkSheetTileCanvas(img, tileWidth, tileHeight) {
   const key = `${tileWidth}x${tileHeight}`;
   const cached = darkTileCache.get(key);
   if (cached) return cached;
 
-  const doodleTile = getLightTileCanvas(patternSource, tileWidth, tileHeight);
+  const doodleTile = getLightTileCanvas(img, tileWidth, tileHeight);
   if (!doodleTile) return null;
 
   const sheet = document.createElement("canvas");
@@ -173,9 +118,9 @@ export default function TelegramWallpaper() {
       const cssHeight = rect.height || window.innerHeight;
       if (cssWidth <= 0 || cssHeight <= 0) return;
 
-      let patternSource;
+      let img;
       try {
-        patternSource = await loadPatternSource();
+        img = await loadPatternSvgImage();
       } catch {
         if (!cancelled) setIsCanvasReady(false);
         return;
@@ -190,13 +135,17 @@ export default function TelegramWallpaper() {
 
       const rootFontPx =
         parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const aspectRatio =
+        img.naturalWidth > 0 && img.naturalHeight > 0
+          ? img.naturalWidth / img.naturalHeight
+          : PATTERN_ASPECT_RATIO;
 
       const metrics = computeWallpaperMetrics(
         cssWidth,
         cssHeight,
         window.devicePixelRatio || 1,
         rootFontPx,
-        patternSource.aspectRatio
+        aspectRatio
       );
 
       if (canvas.width !== metrics.canvasWidth) {
@@ -209,7 +158,7 @@ export default function TelegramWallpaper() {
       try {
         if (activeTheme === "telegram-dark") {
           const darkSheetTile = getDarkSheetTileCanvas(
-            patternSource,
+            img,
             metrics.tileWidth,
             metrics.tileHeight
           );
@@ -230,7 +179,7 @@ export default function TelegramWallpaper() {
           tilePatternFromBottomLeft(ctx, darkSheetTile, metrics);
         } else {
           const lightTile = getLightTileCanvas(
-            patternSource,
+            img,
             metrics.tileWidth,
             metrics.tileHeight
           );
@@ -245,12 +194,12 @@ export default function TelegramWallpaper() {
             LIGHT_WALLPAPER_SPEC
           );
           ctx.globalCompositeOperation = "soft-light";
-          if (ctx.globalCompositeOperation === "soft-light") {
-            ctx.globalAlpha = 0.5;
-          } else {
+          if (ctx.globalCompositeOperation !== "soft-light") {
             ctx.globalCompositeOperation = "source-over";
-            ctx.globalAlpha = 0.14;
+            setIsCanvasReady(false);
+            return;
           }
+          ctx.globalAlpha = 0.5;
           tilePatternFromBottomLeft(ctx, lightTile, metrics);
           ctx.globalAlpha = 1;
           ctx.globalCompositeOperation = "source-over";
