@@ -4,7 +4,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Container, Button, Form, InputGroup, Offcanvas, Modal } from "react-bootstrap";
 import Sidebar from "../components/Sidebar";
-import SettingsModal from "../components/SettingsModal";
+import SettingsPanel from "../components/SettingsPanel";
 import MessageNode from "../components/MessageNode";
 import ChatAvatar from "../components/ChatAvatar";
 import { updateReplyContent } from "../lib/replyContent";
@@ -107,6 +107,14 @@ export default function App({ routeMode = "default" }) {
   const [messages, setMessages] = useState({});
   const [currentId, setCurrentId] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [isMobileSidebar, setIsMobileSidebar] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 767.98px)');
+    const update = () => setIsMobileSidebar(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
   // When true, the Settings dialog pops its Mode dropdown open on open.
   // Set by the Ctrl+Shift+P handler and cleared when the dialog closes.
   const [openModeDropdown, setOpenModeDropdown] = useState(false);
@@ -247,7 +255,9 @@ export default function App({ routeMode = "default" }) {
   };
 
   const handleOpenSettings = async () => {
-    setShowMobileMenu(false);
+    setSidebarCollapsed(false);
+    setShowMobileMenu(true);
+    setShowSettings(true);
     if (settings.dbToken) {
       // Refresh model and theme from server, but don't reset mode — mode is
       // per-conversation and only resets on page refresh or new chat.
@@ -272,10 +282,9 @@ export default function App({ routeMode = "default" }) {
           }
         }
       } catch {
-        // ignore — just show modal with current settings
+        // ignore — keep the current settings in the sidebar
       }
     }
-    setShowSettings(true);
   };
 
   const handleHideSettings = useCallback(() => {
@@ -283,7 +292,7 @@ export default function App({ routeMode = "default" }) {
     setOpenModeDropdown(false);
   }, []);
 
-  // Ctrl+Shift+P toggles the settings dialog (the "settings mode"). While it
+  // Ctrl+Shift+P toggles the settings panel (the "settings mode"). While it
   // is open, 1/2/3 switch the common modes; 4 selects random mode (available on
   // every device, phones included).
   useEffect(() => {
@@ -892,6 +901,17 @@ export default function App({ routeMode = "default" }) {
               <span aria-hidden="true">›</span>
             </Button>
           </div>
+        ) : showSettings && !isMobileSidebar ? (
+          <SettingsPanel
+            show={showSettings}
+            onHide={handleHideSettings}
+            settings={settings}
+            setSettings={setSettings}
+            onSave={saveSettings}
+            routeMode={routeMode}
+            openModeDropdown={openModeDropdown}
+            randomModeAvailable={isComputer}
+          />
         ) : (
         <Sidebar
           conversations={conversations}
@@ -912,16 +932,28 @@ export default function App({ routeMode = "default" }) {
 
       {/* Mobile Sidebar */}
       <Offcanvas
-        show={showMobileMenu}
-        onHide={() => setShowMobileMenu(false)}
+        show={showMobileMenu && isMobileSidebar}
+        onHide={() => { setShowMobileMenu(false); handleHideSettings(); }}
         placement="start"
         restoreFocus={false}
         className="chat-mobile-sidebar bg-dark text-light w-75"
       >
         <Offcanvas.Header closeButton closeVariant="white">
-          <Offcanvas.Title>Chats</Offcanvas.Title>
+          <Offcanvas.Title>{showSettings ? "Settings" : "Chats"}</Offcanvas.Title>
         </Offcanvas.Header>
-        <Offcanvas.Body className="p-0">
+        <Offcanvas.Body className="p-0 overflow-hidden">
+          {showSettings && isMobileSidebar && showMobileMenu ? (
+            <SettingsPanel
+              show={showSettings}
+              onHide={handleHideSettings}
+              settings={settings}
+              setSettings={setSettings}
+              onSave={saveSettings}
+              routeMode={routeMode}
+              openModeDropdown={openModeDropdown}
+              randomModeAvailable={isComputer}
+            />
+          ) : (
           <Sidebar
             conversations={conversations}
             onArchiveConversation={(id) => handleArchiveConversation(id, true)}
@@ -935,20 +967,10 @@ export default function App({ routeMode = "default" }) {
             hasMore={hasMoreConv}
             isLoading={isLoadingConv}
           />
+          )}
         </Offcanvas.Body>
       </Offcanvas>
 
-      <SettingsModal
-        show={showSettings}
-        onHide={handleHideSettings}
-        onExited={handleModalExited}
-        settings={settings}
-        setSettings={setSettings}
-        onSave={saveSettings}
-        routeMode={routeMode}
-        openModeDropdown={openModeDropdown}
-        randomModeAvailable={isComputer}
-      />
 
       {/* Main Area */}
       <div className="chat-main d-flex flex-column bg-white h-100 flex-grow-1 position-relative">
