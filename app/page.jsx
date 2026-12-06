@@ -944,6 +944,7 @@ export default function App({ routeMode = "default" }) {
         <Offcanvas.Body className="p-0 overflow-hidden">
           {showSettings && isMobileSidebar && showMobileMenu ? (
             <SettingsPanel
+              showHeading={false}
               show={showSettings}
               onHide={handleHideSettings}
               settings={settings}

@@ -15,6 +15,7 @@ const ArchiveIcon = () => (
 
 export default function SettingsPanel({
   show,
+  showHeading = true,
   onHide,
   settings,
   setSettings,
@@ -190,7 +191,7 @@ export default function SettingsPanel({
         <Button variant="outline-light" size="sm" onClick={onHide} autoFocus>
           ← Back to chats
         </Button>
-        <h2 className="h5 mt-3 mb-0">Settings</h2>
+        {showHeading && <h2 className="h5 mt-3 mb-0">Settings</h2>}
       </header>
       <div className="settings-panel-body flex-grow-1 overflow-auto p-3">
         <Form
