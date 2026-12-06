@@ -1,8 +1,8 @@
-// components/SettingsModal.jsx
+// Inline settings view shared by the desktop and mobile sidebars.
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Modal, Form, Button, Dropdown } from 'react-bootstrap';
+import { Form, Button, Dropdown } from 'react-bootstrap';
 import { applyThemePreference, normalizeTheme } from '../lib/theme';
 import useActiveTheme from '../lib/useActiveTheme';
 
@@ -13,10 +13,9 @@ const ArchiveIcon = () => (
   </svg>
 );
 
-export default function SettingsModal({
+export default function SettingsPanel({
   show,
   onHide,
-  onExited,
   settings,
   setSettings,
   onSave,
@@ -39,14 +38,14 @@ export default function SettingsModal({
   const activeTheme = useActiveTheme();
   const [theme, setTheme] = useState(activeTheme);
 
-  // Sync the dropdown with the active appearance whenever it changes or the dialog opens.
+  // Sync the dropdown with the active appearance whenever it changes or the panel opens.
   useEffect(() => {
     setTheme(activeTheme);
   }, [activeTheme, show]);
 
-  // When Ctrl+Shift+P opens the dialog, pop the Mode dropdown open inside
+  // When Ctrl+Shift+P opens the panel, pop the Mode dropdown open inside
   // Settings right away so the user can pick a mode with the mouse instead of
-  // using the number keys. Close it whenever the dialog closes so reopening
+  // using the number keys. Close it whenever the panel closes so reopening
   // Settings from the sidebar doesn't inherit a stale open state.
   useEffect(() => {
     if (!show) {
@@ -54,14 +53,14 @@ export default function SettingsModal({
       return;
     }
     if (!openModeDropdown) return;
-    // Wait a tick for the modal to mount before opening the dropdown.
+    // Wait a tick for the panel to mount before opening the dropdown.
     const timer = setTimeout(() => setModeDropdownOpen(true), 60);
     return () => clearTimeout(timer);
   }, [show, openModeDropdown]);
 
   // The archived chats are kept out of sight on a page of their own (/archive):
   // the chat list has no folder and no badge for them any more, so this button
-  // is the way in. Close the dialog first, then go there.
+  // is the way in. Close the panel first, then go there.
   const openArchivePage = () => {
     onHide?.();
     window.location.href = '/archive';
@@ -152,7 +151,7 @@ export default function SettingsModal({
     }
   };
 
-  // Settings mode: while the dialog is open, 1 / 2 / 3 jump straight to
+  // Settings mode: while the panel is open, 1 / 2 / 3 jump straight to
   // Default / Russian / Short conversation mode, and 4 to random mode
   // (available and fully usable on every device). Ignored while the user is
   // typing in a form field or while modifier keys are held.
@@ -161,6 +160,11 @@ export default function SettingsModal({
 
     const MODE_BY_KEY = { '1': 'default', '2': 'grammar', '3': 'practical', '4': 'random' };
     const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onHide?.();
+        return;
+      }
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       const newMode = MODE_BY_KEY[e.key];
       if (!newMode) return;
@@ -181,18 +185,14 @@ export default function SettingsModal({
   }, [show, settings, routeMode, randomModeAvailable, onHide]);
 
   return (
-    <Modal
-      show={show}
-      onHide={onHide}
-      onExited={onExited}
-      enforceFocus={show}
-      restoreFocus={false}
-      centered
-    >
-      <Modal.Header closeButton>
-        <Modal.Title>Settings</Modal.Title>
-      </Modal.Header>
-      <Modal.Body>
+    <section className="settings-panel chat-sidebar d-flex flex-column h-100 bg-dark text-light border-end border-secondary" aria-label="Settings">
+      <header className="p-3 border-bottom border-secondary">
+        <Button variant="outline-light" size="sm" onClick={onHide} autoFocus>
+          ← Back to chats
+        </Button>
+        <h2 className="h5 mt-3 mb-0">Settings</h2>
+      </header>
+      <div className="settings-panel-body flex-grow-1 overflow-auto p-3">
         <Form
           onSubmit={(e) => {
             e.preventDefault();
@@ -238,7 +238,7 @@ export default function SettingsModal({
               >
                 {MODE_LABELS[settings.mode] || MODE_LABELS.default}
               </Dropdown.Toggle>
-              <Dropdown.Menu align="start" style={{ minWidth: '16rem' }}>
+              <Dropdown.Menu align="start" className="settings-mode-menu">
                 <Dropdown.Item
                   active={settings.mode === 'default'}
                   onClick={() => {
@@ -302,10 +302,10 @@ export default function SettingsModal({
             </Form.Text>
           </Form.Group>
         </Form>
-      </Modal.Body>
-      <Modal.Footer>
-        <Button variant="primary" onClick={onSave}>Save Settings</Button>
-      </Modal.Footer>
-    </Modal>
+      </div>
+      <footer className="p-3 border-top border-secondary">
+        <Button className="w-100" variant="primary" onClick={onSave}>Save Settings</Button>
+      </footer>
+    </section>
   );
 }

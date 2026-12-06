@@ -492,3 +492,30 @@ p:has(.katex-display) {
 .usage-details th, .usage-details td { padding: .2rem .25rem; border-bottom: 1px solid rgba(255,255,255,.1); }
 .usage-details th:last-child, .usage-details td:last-child { text-align: right; }
 .archive-list-heading { margin: 0 .5rem .5rem; }
+
+/* Settings replaces the chat list, without a separate dialog, in every theme. */
+.settings-panel,
+.settings-panel-body {
+  min-height: 0;
+}
+.settings-panel > header,
+.settings-panel > footer {
+  flex-shrink: 0;
+}
+.settings-panel .btn-outline-dark {
+  color: inherit;
+  border-color: currentColor;
+}
+.settings-panel .form-text {
+  color: inherit !important;
+  opacity: 0.7;
+}
+.settings-panel .dropdown-toggle,
+.settings-panel .dropdown-item {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.settings-panel .settings-mode-menu {
+  width: 100%;
+  min-width: 0;
+}
