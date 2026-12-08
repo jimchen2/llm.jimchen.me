@@ -54,6 +54,7 @@ https://github.com/jimchen2/llm.jimchen.me/raw/refs/heads/master/public/annoying
   - Sticky header: the model name and the message actions stay pinned to the top of the chat pane while a long message scrolls past (the Telegram themes keep only the sender line and move the actions into a right-click / single-tap menu)
   - Delete: Delete means deleting only the one message and not deleting anything else
   - Branch: Branch means duplicating the entire message history so far into a new, independent conversation and not having any more relationships with the original
+    - A branch keeps the **mode of the chat it was forked from**, not the mode of the page it was opened on: branching a random / Russian / short-conversation chat (including one opened from `/archive`) continues in that same mode instead of turning into a coding-mode conversation. When the source chat's row is not loaded yet, the page asks the server for it before copying, so the branch is never guessed.
   - Copying Code Snippets: Do not generate the copy button dynamically many times or while the AI is streaming, generate it once hardcoded into the HTML
 - All messages are saved on the server with Redis and PSQL, there is only one user with one password authentication, message continues if user closes the browser tab, timeout 120s
 - Random mode (`/random`): no system prompt at all. Its conversations look and

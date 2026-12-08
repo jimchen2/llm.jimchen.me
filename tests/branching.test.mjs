@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildBranchMessages } from '../lib/branching.js';
+import { buildBranchMessages, getBranchMode } from '../lib/branching.js';
 
 test('branch copies remap ids but retain original timestamps and usage identity', () => {
   const original = [
@@ -39,4 +39,28 @@ test('nested branches keep the root usage identity and old records get a fallbac
   ], 'branch', () => 'legacy-copy', 7000);
   assert.equal(legacy[0].created_at, 7000);
   assert.equal(legacy[0].usage_id, 'legacy');
+});
+
+// A branch keeps the mode of the conversation it was forked from. This matters
+// most for archived chats: their rows are not in the chat list, so the source
+// row can be missing when Branch is pressed. It must not silently fall back to
+// the default (coding) mode then — the page's own mode is the next best guess.
+test('a branch inherits the source conversation mode, archived or not', () => {
+  // Ordinary rows, including the non-default modes.
+  assert.equal(getBranchMode({ id: 'a', mode: 'random' }, 'default'), 'random');
+  assert.equal(getBranchMode({ id: 'a', mode: 'grammar' }, 'default'), 'grammar');
+  assert.equal(getBranchMode({ id: 'a', mode: 'practical' }, 'default'), 'practical');
+  // Archived rows carry the same mode as the chat that was archived.
+  assert.equal(getBranchMode({ id: 'a', mode: 'random', archived: true }, 'default'), 'random');
+  // An unknown or invalid stored mode is normalized rather than trusted.
+  assert.equal(getBranchMode({ id: 'a', mode: 'nonsense' }, 'practical'), 'default');
+});
+
+test('a missing source row falls back to the page mode, not to coding mode', () => {
+  assert.equal(getBranchMode(undefined, 'random'), 'random');
+  assert.equal(getBranchMode(null, 'grammar'), 'grammar');
+  assert.equal(getBranchMode({ id: 'a' }, 'practical'), 'practical');
+  // Only when nothing is known at all does the default mode apply.
+  assert.equal(getBranchMode(undefined, undefined), 'default');
+  assert.equal(getBranchMode({ id: 'a', mode: '' }, ''), 'default');
 });
