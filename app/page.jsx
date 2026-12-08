@@ -8,7 +8,7 @@ import SettingsPanel from "../components/SettingsPanel";
 import MessageNode from "../components/MessageNode";
 import ChatAvatar from "../components/ChatAvatar";
 import { updateReplyContent } from "../lib/replyContent";
-import { buildBranchMessages } from "../lib/branching";
+import { buildBranchMessages, getBranchMode } from "../lib/branching";
 import {
   getModeChatPath,
   getModeHomePath,
@@ -470,6 +470,32 @@ export default function App({ routeMode = "default" }) {
     }
   };
 
+  // The mode of an open chat, waiting for its row when the list does not hold
+  // it yet. A chat opened from /archive is in neither list for the first
+  // moment (the row is still being fetched), and a branch of it must not fall
+  // back to the mode of the page — which is the coding mode on "/" — just
+  // because the request has not come back. Asking the server directly keeps
+  // Branch (and any reply) in the chat's own mode from the first click.
+  const resolveConversationMode = async (id) => {
+    const known = findConversation(id);
+    if (known?.mode) return known.mode;
+    if (!id || !settings.dbToken) return null;
+    try {
+      const res = await fetch(`/api/conversations?id=${encodeURIComponent(id)}`, {
+        headers: { "x-db-token": settings.dbToken },
+      });
+      if (!res.ok) return null;
+      const row = await res.json();
+      if (!row || !row.id || !row.mode) return null;
+      setHiddenConversations((prev) =>
+        prev.some((conversation) => conversation.id === row.id) ? prev : [...prev, row]
+      );
+      return row.mode;
+    } catch {
+      return null;
+    }
+  };
+
   // Archive a chat, or put an archived one back. The archive itself is not
   // listed here any more: it lives on its own page (/archive, reached from
   // Settings → Archived chats), so archiving simply takes the chat out of this
@@ -645,10 +671,13 @@ export default function App({ routeMode = "default" }) {
 
     // Determine the mode for this conversation:
     // - New conversations use the active route mode or the saved mode on "/".
-    // - Existing conversations keep the mode they were created with.
+    // - Existing conversations keep the mode they were created with. A chat
+    //   opened from /archive is not in the chat list, so its row is fetched
+    //   when it is not known yet — otherwise a reply sent straight after
+    //   opening it would go out in the page's mode (coding mode on "/").
     const conversationMode = isNewConv
       ? (routeMode !== "default" ? routeMode : settings.mode)
-      : getConversationMode(convId);
+      : (await resolveConversationMode(convId)) || getConversationMode(convId);
     // Enforce the short-conversation cap before anything is added locally —
     // bailing out afterwards would leave a phantom empty turn on screen.
     const maxMessages = getModeMaxMessages(conversationMode);
@@ -758,9 +787,20 @@ export default function App({ routeMode = "default" }) {
     }
 
     const newConvId = generateId();
-    const sourceConv = conversations.find((c) => c.id === activeConversation);
+    // Archived chats are opened from /archive and live in hiddenConversations,
+    // not in the chat list, so look the source up in both — and ask the server
+    // when neither has the row yet. A branch has to keep the source's mode:
+    // falling back to "default" here used to turn every branch of an archived
+    // chat into a Coding mode conversation.
+    const sourceConv = findConversation(activeConversation);
+    const fetchedMode = settings.dbToken
+      ? await resolveConversationMode(activeConversation)
+      : null;
     const title = "Branch: " + (sourceConv?.title || "New");
-    const branchMode = sourceConv?.mode || "default";
+    const branchMode = getBranchMode(
+      fetchedMode ? { mode: fetchedMode } : sourceConv,
+      mode
+    );
 
     try {
       await fetch("/api/conversations", {
