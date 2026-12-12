@@ -559,9 +559,6 @@ p:has(.katex-display) {
 .usage-chart-heading { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; }
 .usage-chart h2, .archive-list-heading { font-size: 1rem; font-weight: 700; margin: 0; }
 .usage-chart-heading p, .usage-footnote { margin: .3rem 0 0; color: var(--usage-muted); font-size: .75rem; line-height: 1.4; }
-.usage-total { text-align: right; line-height: 1.1; }
-.usage-total strong { display: block; font-size: 1.4rem; }
-.usage-total span { color: var(--usage-muted); font-size: .7rem; }
 .usage-controls { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
 .usage-controls label { display: flex; align-items: center; gap: .35rem; color: var(--usage-muted); font-size: .75rem; }
 .usage-controls select { color: inherit; background: #343a40; border: 1px solid #737c85; border-radius: .3rem; padding: .25rem .35rem; font-size: .8rem; }
@@ -571,17 +568,6 @@ p:has(.katex-display) {
 .usage-value { font-size: .65rem; color: var(--usage-muted); height: 16px; }
 .usage-bar-track { width: 100%; height: 100px; display: flex; align-items: flex-end; justify-content: center; }
 .usage-bar { width: 60%; max-width: 24px; background: var(--usage-accent); border-radius: 3px 3px 0 0; }
-/* Grouped bars (site time): Huaren, ZombsRoyale and their total side by side. */
-.usage-bar-huaren { background: #a9d0f7; }
-.usage-bar-zombsroyale { background: #f0a35e; }
-.usage-bar-total { background: var(--usage-accent); }
-.usage-bar-group { display: flex; align-items: flex-end; justify-content: center; gap: 3px; width: 100%; height: 100%; }
-.usage-bar-group .usage-bar { flex: 0 0 auto; width: 9px; max-width: 9px; }
-.usage-chart-grouped .usage-column { flex-basis: 54px; min-width: 54px; }
-.usage-chart-grouped .usage-value { font-size: .6rem; }
-.usage-legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin-top: .75rem; font-size: .7rem; color: var(--usage-muted); }
-.usage-legend span { display: inline-flex; align-items: center; gap: .3rem; }
-.usage-legend .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
 .usage-label { color: var(--usage-muted); font-size: .6rem; white-space: nowrap; padding-top: .25rem; }
 .usage-status { margin: 1rem 0 0; color: var(--usage-muted); font-size: .8rem; }
 .usage-status button { padding: 0; border: 0; color: var(--usage-accent); background: none; text-decoration: underline; }

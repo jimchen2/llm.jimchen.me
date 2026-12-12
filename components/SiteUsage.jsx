@@ -71,13 +71,12 @@ export default function SiteUsage({ token }) {
 
   if (!token) return null;
   return (
-    <section className="usage-chart usage-chart-grouped" aria-labelledby="site-usage-title">
+    <section className="usage-chart" aria-labelledby="site-usage-title">
       <div className="usage-chart-heading">
         <div>
           <h2 id="site-usage-title">Annoying site time</h2>
           <p>Time while the tab is visible and focused · US Central calendar day</p>
         </div>
-        <div className="usage-total"><strong>{formatDuration(total)}</strong><span>total time</span></div>
       </div>
       <div className="usage-controls">
         <label>Group by
@@ -99,20 +98,11 @@ export default function SiteUsage({ token }) {
         : !days ? <p className="usage-status">Loading site time…</p>
         : days.length === 0 ? <p className="usage-status">No tracked time yet. The userscript syncs active time here.</p>
         : <>
-          <div className="usage-legend" aria-hidden="true">
-            <span><i className="swatch usage-bar-huaren" />Huaren</span>
-            <span><i className="swatch usage-bar-zombsroyale" />ZombsRoyale</span>
-            <span><i className="swatch usage-bar-total" />Total</span>
-          </div>
           <div className="usage-plot-scroll" ref={plotRef} tabIndex={0} aria-label="Scrollable site time chart">
             <div className="usage-plot" role="img" aria-label={`${formatDuration(total)} total across the last ${length} ${period}s. Exact counts are listed below.`}>
-              {buckets.map((bucket) => <div className="usage-column" key={bucket.date} title={`${period === 'week' ? 'Week of ' : ''}${bucket.date}: ${formatDuration(bucket.total)} total (${formatDuration(bucket.huaren)} Huaren, ${formatDuration(bucket.zombsroyale)} ZombsRoyale)`}>
+              {buckets.map((bucket) => <div className="usage-column" key={bucket.date} title={`${period === 'week' ? 'Week of ' : ''}${bucket.date}: ${formatDuration(bucket.total)} total`}>
                 <span className="usage-value">{formatDuration(bucket.total)}</span>
-                <div className="usage-bar-track"><div className="usage-bar-group">
-                  <div className="usage-bar usage-bar-huaren" style={{ height: `${bucket.huaren / max * 100}%` }} />
-                  <div className="usage-bar usage-bar-zombsroyale" style={{ height: `${bucket.zombsroyale / max * 100}%` }} />
-                  <div className="usage-bar usage-bar-total" style={{ height: `${bucket.total / max * 100}%` }} />
-                </div></div>
+                <div className="usage-bar-track"><div className="usage-bar" style={{ height: `${bucket.total / max * 100}%` }} /></div>
                 <span className="usage-label">{formatDate(bucket.date, period)}</span>
               </div>)}
             </div>
@@ -124,7 +114,7 @@ export default function SiteUsage({ token }) {
               <tbody>{buckets.map((bucket) => <tr key={bucket.date}><td>{bucket.date}</td><td>{formatDuration(bucket.huaren)}</td><td>{formatDuration(bucket.zombsroyale)}</td><td>{formatDuration(bucket.total)}</td></tr>)}</tbody>
             </table>
           </details>
-          <p className="usage-footnote">Scroll the chart horizontally for earlier dates. Stored locally by the userscript and periodically sent to this site for the archive report. Only focused, visible time is counted.{period === 'week' ? ' Weeks start Monday.' : ''}</p>
+          <p className="usage-footnote">Stored locally by the userscript and periodically sent to this site for the archive report. Only focused, visible time is counted.{period === 'week' ? ' Weeks start Monday.' : ''}</p>
         </>}
     </section>
   );
