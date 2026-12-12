@@ -6,12 +6,7 @@
 // @description  Block Harmful Websites
 // @author       Jim Chen
 // @downloadURL  https://raw.githubusercontent.com/jimchen2/llm.jimchen.me/master/public/annoying-website.user.js
-// @match        *://*.reddit.com/*
 // @match        *://*.huaren.us/*
-// @match        *://www.baidu.com/*
-// @match        *://aistudio.google.com/*
-// @match        *://*.1point3acres.com/*
-// @match        *://arena.ai/c/*
 // @match        *://*.zombsroyale.io/*
 // @run-at       document-start
 // @grant        none
