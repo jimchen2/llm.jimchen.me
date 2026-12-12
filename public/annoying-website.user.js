@@ -30,7 +30,7 @@
 
   // Two explicit choices: first acknowledge the warning, then choose whether
   // to continue. Declining either one leaves the page without redirecting.
-  if (!window.confirm(`Pause before opening ${site}.\n\nThis site may contain distracting or upsetting content. Continue?`)) return;
+  if (!window.confirm(`Pause before opening ${site}. Because it contains extremist contents. Continue?`)) return;
   if (!window.confirm(`One more check: are you sure you want to proceed to ${site}?`)) return;
 
   let lastTick = Date.now();
