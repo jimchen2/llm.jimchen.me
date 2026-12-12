@@ -19,6 +19,7 @@ import { Button, Container, Form, ListGroup, Modal } from "react-bootstrap";
 import ChatAvatar from "../../components/ChatAvatar";
 import ConversationMenu from "../../components/ConversationMenu";
 import RandomUsageChart from "../../components/RandomUsageChart";
+import SiteUsage from "../../components/SiteUsage";
 import { formatArchivedAt } from "../../lib/archiveState";
 import {
   getModeChatPath,
@@ -304,6 +305,7 @@ export default function ArchivePage() {
 
         <div className="flex-grow-1 overflow-auto p-2" onScroll={handleScroll}>
           <RandomUsageChart token={dbToken} />
+          <SiteUsage token={dbToken} />
           <h2 className="archive-list-heading">Archived chats</h2>
           {isEmpty ? (
             <div className="archive-empty text-center px-3 py-5">
