@@ -1476,6 +1476,54 @@ html[data-theme="telegram-dark"] .tg-wallpaper-pattern {
   box-shadow: var(--tg-shadow-pane);
 }
 
+/* The own-messages toggle at the right end of the header island: a round
+   icon button in the pill's own colors (the label spans nothing there). The
+   pressed state uses the hover fill with full-strength text. */
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-header-own-only {
+  flex: 0 0 auto;
+  width: 2.25rem;
+  height: 2.25rem;
+  min-height: 0;
+  padding: 0;
+  gap: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--tg-text-secondary);
+  font-size: 0;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-header-own-only svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: currentColor;
+}
+
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-header-own-only-label {
+  display: none;
+}
+
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-header-own-only:hover:not(:disabled) {
+  background: var(--tg-chat-hover);
+  color: var(--tg-text);
+}
+
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-header-own-only.is-active {
+  background: var(--tg-chat-hover);
+  color: var(--tg-text);
+}
+
+/* The mobile-bar duplicate of the toggle is hidden: the pill above carries
+   the same control, and there is no slim header on phones. */
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-own-only {
+  display: none;
+}
+
 /* Web A's ChatInfo avatar is 2.5rem with a 0.625rem gap. */
 :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-header-avatar {
   width: 2.5rem;
@@ -1486,6 +1534,7 @@ html[data-theme="telegram-dark"] .tg-wallpaper-pattern {
   min-width: 0;
   flex: 1 1 auto;
   line-height: 1.25;
+  display: block;
 }
 
 :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-header-title {

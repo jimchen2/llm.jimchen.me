@@ -417,6 +417,38 @@ html[data-theme="brutalist"] .chat-mobile-bar .fw-bold {
   text-transform: uppercase;
 }
 
+/* The slim header (desktop) and the own-messages toggle in it: the
+   brutalist version of the same right-aligned bar. */
+html[data-theme="brutalist"] .chat-header {
+  background: var(--paper);
+  border-bottom: var(--hard-rule);
+  padding: 0.45rem 0.9rem;
+  min-height: 2.75rem;
+  justify-content: flex-end;
+}
+
+html[data-theme="brutalist"] .chat-header-own-only {
+  border: var(--thin-rule);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+html[data-theme="brutalist"] .chat-header-own-only:hover {
+  border-color: var(--ink);
+}
+
+html[data-theme="brutalist"] .chat-header-own-only.is-active {
+  border-color: var(--ink);
+  background: var(--acid);
+  color: var(--ink);
+}
+
 html[data-theme="brutalist"] .chat-messages {
   padding-bottom: 0.85rem !important;
   background: var(--paper) !important;
