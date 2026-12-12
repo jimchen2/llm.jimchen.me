@@ -269,17 +269,106 @@ p:has(.katex-display) {
 /* ==================================================== */
 /* TELEGRAM-THEME-ONLY MARKUP                           */
 /* ==================================================== */
-/* The chat header, per-message timestamps, the round
-   mode avatars and the chat-list mode labels are only
-   rendered by the opt-in Telegram themes (light and dark); keep them out
-   of the light, dark and brutalist layouts. */
-.chat-header,
+/* The contact-bar avatar and its text line, per-message
+   timestamps, the round mode avatars and the chat-list
+   mode labels are only rendered by the opt-in Telegram
+   themes (light and dark); keep them out of the light, dark
+   and brutalist layouts. The chat header itself is visible
+   everywhere (see below) — only its avatar and text stay
+   Telegram-only. */
 .message-time,
 .chat-avatar,
+.chat-header-text,
 .chat-row-mode-label,
 .chat-sidebar-heading,
 .chat-new-chat-icon {
   display: none;
+}
+
+/* ==================================================== */
+/* OWN-MESSAGES TOGGLE (the slim chat header)           */
+/* ==================================================== */
+/* Every non-Telegram appearance shows a slim bar at the top
+   of the chat pane: the own-messages toggle sits at its
+   right end, so the user can hide the bot replies and keep
+   only their own turns. The bar's avatar/status markup stays
+   hidden (see above), which is why it always looks like a
+   single right-aligned button. The Telegram themes keep their
+   floating pill instead (telegram.css) — the same toggle
+   lives at its right end. */
+.chat-header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.3rem 0.75rem;
+  min-height: 2.75rem;
+  background: #ffffff;
+  border-bottom: 1px solid #e9ecef;
+}
+
+/* Slim bar is hidden on phones: the menu bar below it carries the toggle
+   there instead (its duplicate is .chat-mobile-own-only, hidden in the
+   Telegram themes). */
+@media (max-width: 767.98px) {
+  .chat-header {
+    display: none;
+  }
+}
+
+.chat-header-own-only {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex: 0 0 auto;
+  height: 2rem;
+  padding: 0 0.7rem;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  border-radius: 999px;
+  background: #ffffff;
+  color: #444444;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chat-header-own-only:hover {
+  border-color: rgba(0, 0, 0, 0.35);
+}
+
+.chat-header-own-only:focus-visible {
+  outline: 2px solid #0d6efd;
+  outline-offset: 2px;
+}
+
+.chat-header-own-only.is-active {
+  border-color: #0d6efd;
+  background: #0d6efd;
+  color: #ffffff;
+}
+
+.chat-header-own-only svg {
+  width: 1rem;
+  height: 1rem;
+  fill: currentColor;
+  flex: 0 0 auto;
+}
+
+/* Tighten the pill down to its icon on small screens. */
+@media (max-width: 480px) {
+  .chat-header-own-only {
+    width: 2rem;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .chat-header-own-only-label {
+    display: none;
+  }
 }
 
 /* The paper-plane SVG is enabled only by the Telegram composer styles

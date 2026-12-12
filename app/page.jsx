@@ -96,6 +96,31 @@ const ChatInput = ({ onSend, placeholder, disabled = false, inputRef }) => {
   );
 };
 
+// The toggle that shows only the user's own messages (bot replies stay in
+// state but are hidden). Pure view state, per page, and not persisted.
+function OwnMessagesToggle({ active, onClick, className = "" }) {
+  return (
+    <button
+      type="button"
+      className={`chat-header-own-only${active ? " is-active" : ""}${className ? " " + className : ""}`}
+      aria-pressed={active}
+      onClick={onClick}
+      title={
+        active
+          ? "Showing only your messages — click to show everything"
+          : "Show only your messages"
+      }
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M12 5c-5.1 0-9.5 4.4-11 6.9C2.5 14.6 6.9 19 12 19s9.5-4.4 11-7.1C21.5 9.4 17.1 5 12 5Zm0 11.3a4.6 4.6 0 1 1 0-9.2 4.6 4.6 0 0 1 0 9.2Zm0-2.2a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8Z" />
+      </svg>
+      <span className="chat-header-own-only-label">
+        {active ? "My messages" : "All messages"}
+      </span>
+    </button>
+  );
+}
+
 export default function App({ routeMode = "default" }) {
   const [conversations, setConversations] = useState([]);
   // Chats that are open but not in the chat list: archived ones opened from
@@ -107,6 +132,9 @@ export default function App({ routeMode = "default" }) {
   const [messages, setMessages] = useState({});
   const [currentId, setCurrentId] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
+  // When true, only the user's own turns stay visible — bot replies are
+  // hidden from the list (kept in state, nothing is deleted).
+  const [showOwnOnly, setShowOwnOnly] = useState(false);
   const [isMobileSidebar, setIsMobileSidebar] = useState(false);
   useEffect(() => {
     const query = window.matchMedia('(max-width: 767.98px)');
@@ -888,6 +916,11 @@ export default function App({ routeMode = "default" }) {
   };
 
   const activePath = getActivePath();
+  // The view toggle: only the user's own turns stay in the list. The hidden
+  // bot replies stay in state; toggling back brings the whole conversation back.
+  const visiblePath = showOwnOnly
+    ? activePath.filter((msg) => msg.role === "user")
+    : activePath;
   const maxMessages = getModeMaxMessages(mode);
   const conversationLimitReached =
     Number.isFinite(maxMessages) && activePath.length >= maxMessages;
@@ -1020,11 +1053,21 @@ export default function App({ routeMode = "default" }) {
             ☰ Menu
           </Button>
           <span className="ms-3 fw-bold">Chat</span>
+          {/* The own-messages toggle, on mobile where the slim header below
+              is hidden. Telegram themes hide this duplicate: their floating
+              header carries the same toggle at its right end. */}
+          <OwnMessagesToggle
+            active={showOwnOnly}
+            onClick={() => setShowOwnOnly((v) => !v)}
+            className="chat-mobile-own-only ms-auto"
+          />
         </div>
 
         {/* Chat header: the Telegram theme styles this as the contact bar
-            (avatar, title, last-seen line); other themes hide it entirely and
-            keep their original layout without it. */}
+            (avatar, title, last-seen line) floating over the wallpaper; every
+            other theme shows a slim bar holding the own-messages toggle at its
+            right end (the avatar and the title/status stay out of those
+            layouts — their markup is still rendered there, hidden by CSS). */}
         <div className="chat-header align-items-center">
           {/* The contact-bar avatar shows the conversation's mode, matching the
               row it was opened from in the chat list. Until the saved mode is
@@ -1041,10 +1084,17 @@ export default function App({ routeMode = "default" }) {
               {uiMode === null
                 ? "\u00A0"
                 : `${getModeLabel(uiMode)}${activePath.length > 0
-                    ? ` · ${activePath.length} message${activePath.length === 1 ? '' : 's'}`
+                    ? showOwnOnly
+                      ? ` · ${visiblePath.length} of ${activePath.length} messages`
+                      : ` · ${activePath.length} message${activePath.length === 1 ? '' : 's'}`
                     : ''}`}
             </div>
           </div>
+          {/* The own-messages toggle at the right end of the header. */}
+          <OwnMessagesToggle
+            active={showOwnOnly}
+            onClick={() => setShowOwnOnly((v) => !v)}
+          />
         </div>
 
         {/* No top padding here or on the messages container: it would
@@ -1071,7 +1121,7 @@ export default function App({ routeMode = "default" }) {
             </div>
           ) : (
             <div className="conversation-rows">
-              {activePath.map((msg) => {
+              {visiblePath.map((msg) => {
                 const { siblings, index } = getSiblings(msg.id, msg.parent_id);
                 return (
                   <MessageNode
