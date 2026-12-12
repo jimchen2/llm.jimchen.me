@@ -1519,8 +1519,10 @@ html[data-theme="telegram-dark"] .tg-wallpaper-pattern {
 }
 
 /* The mobile-bar duplicate of the toggle is hidden: the pill above carries
-   the same control, and there is no slim header on phones. */
-:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-own-only {
+   the same control, and there is no slim header on phones. Scoped through
+   .chat-app-root so this outranks the .chat-header-own-only rule above
+   (both toggles share that class) and actually wins the display battle. */
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-mobile-own-only {
   display: none;
 }
 
