@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Annoying Websites
 // @namespace    http://tampermonkey.net/
-// @version      7.0
+// @version      7.5
 // @license      Unlicense
 // @description  Ask before opening selected websites and track active time
 // @author       Jim Chen
