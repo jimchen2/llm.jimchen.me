@@ -29,9 +29,19 @@
   state.days ||= {};
 
   // Two explicit choices: first acknowledge the warning, then choose whether
-  // to continue. Declining either one leaves the page without redirecting.
-  if (!window.confirm(`Pause before opening ${site}. Because it contains extremist contents. Continue?`)) return;
-  if (!window.confirm(`One more check: are you sure you want to proceed to ${site}?`)) return;
+  // to continue. Declining either one blocks the site and redirects away.
+  if (!window.confirm(`Pause before opening ${site}. Because it contains extremist contents. Continue?`)) {
+    try { document.body.innerHTML = "<h1>Blocked</h1>"; } catch {}
+    try { window.close(); } catch {}
+    window.location.replace("about:blank");
+    return;
+  }
+  if (!window.confirm(`One more check: are you sure you want to proceed to ${site}?`)) {
+    try { document.body.innerHTML = "<h1>Blocked</h1>"; } catch {}
+    try { window.close(); } catch {}
+    window.location.replace("about:blank");
+    return;
+  }
 
   let lastTick = Date.now();
   let dirty = false;
