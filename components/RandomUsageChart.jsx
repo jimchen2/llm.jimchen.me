@@ -59,6 +59,7 @@ export default function RandomUsageChart({ token, refreshKey }) {
           <h2 id="usage-title">Random mode usage</h2>
           <p>Stored user and assistant messages · {USAGE_TIME_ZONE_LABEL}</p>
         </div>
+        <div className="usage-total"><strong>{total}</strong><span>messages</span></div>
       </div>
       <div className="usage-controls">
         <label>Group by
