@@ -250,7 +250,7 @@ html[data-theme="telegram"] {
   /* The client's own src/assets/pattern.svg (745 paths, no fill: black by
      default, which is what its canvas draws); repeated from the left edge as
      its pattern canvas does, a tile as tall as the view (92rem cap). */
-  --tg-pattern-tile: url("/tg-pattern.svg");
+  --tg-pattern-tile: url("/api/telegram-pattern");
 
   /* Radii + layout widths (variables.scss) */
   --tg-radius-island: 1.5rem;
@@ -408,7 +408,7 @@ html[data-theme="telegram-dark"] {
     radial-gradient(circle at 16% 8%, #962fbf 0%, rgba(150, 47, 191, 0) 46%),
     linear-gradient(155deg, #4f5bd5 0%, #962fbf 36%, #dd6cb9 68%, #fec496 100%);
   --tg-wallpaper-size: auto, auto, auto, auto, auto;
-  --tg-pattern-tile: url("/tg-pattern.svg");
+  --tg-pattern-tile: url("/api/telegram-pattern");
 
   /* Radii + layout widths: identical to the light theme. */
   --tg-radius-island: 1.5rem;
@@ -505,7 +505,7 @@ html[data-theme="telegram-dark"] {
  * src/hooks/usePatternCanvas.ts, src/styles/_patternBackground.module.scss):
  *
  *   - the doodles are that client's own `src/assets/pattern.svg`, a
- *     1440x2960 tile served here as /tg-pattern.svg. Web A rasterizes it to
+ *     1440x2960 tile served here as /api/telegram-pattern. Web A rasterizes it to
  *     a tile as tall as the view (at least 500px) and repeats it from the
  *     left edge, so the doodles keep Telegram's real size and spacing;
  *   - the colors are the four stops of the client's default wallpaper for
