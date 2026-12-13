@@ -137,7 +137,7 @@ caches it in a `theme` cookie for instant first paint:
   `#303030` borders, `#5b5b5a` input outlines with the purple focus ring,
   `#aaaaaa` secondary text, and the `#8774e1` code/link color on
   `#00000080`. The wallpaper is the client's own doodle pattern
-  (`src/assets/pattern.svg`, shipped as `public/tg-pattern.svg`) composited
+  (`src/assets/pattern.svg`, stored in `lib/tg-pattern.svg` and served at `/api/telegram-pattern`) composited
   as its *masked night pattern*: the four-point gradient
   (`#4f5bd5 → #962fbf → #dd6cb9 → #fec496`) at 50% opacity shows only
   through the doodle cut-outs of a near-black sheet, so the night chat is

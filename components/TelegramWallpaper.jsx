@@ -69,7 +69,7 @@ async function loadPatternPaths() {
   };
 }
 
-// Prefer fetching /tg-pattern.svg as text and building Canvas 2D Path2D vectors
+// Prefer fetching the Telegram pattern route as text and building Canvas 2D Path2D vectors
 // directly so browsers that disable SVG-as-Image decoding (e.g. Microsoft Edge
 // Enhanced Security Mode or Firefox svg.disabled) still render crisp vectors.
 function loadPatternSource() {

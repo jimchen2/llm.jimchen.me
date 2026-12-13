@@ -190,8 +190,8 @@ test('both Telegram palettes carry the client\'s own wallpaper tokens', () => {
   const light = palette('html[data-theme="telegram"]');
   const dark = palette('html[data-theme="telegram-dark"]');
 
-  assert.match(light, /--tg-pattern-tile: url\("\/tg-pattern\.svg"\)/);
-  assert.match(dark, /--tg-pattern-tile: url\("\/tg-pattern\.svg"\)/);
+  assert.match(light, /--tg-pattern-tile: url\("\/api\/telegram-pattern"\)/);
+  assert.match(dark, /--tg-pattern-tile: url\("\/api\/telegram-pattern"\)/);
 
   // The four wallpaper stops of DEFAULT_LIGHT_WALLPAPER / DEFAULT_DARK_WALLPAPER.
   for (const stop of ['#bdcd8c', '#8eba89', '#83b28f', '#c5d3b0']) {
@@ -243,9 +243,10 @@ test('the night palette matches themes.json values', () => {
   }
 });
 
-test('the doodle tile is shipped with intrinsic dimensions and isolated wallpaper layers', async () => {
-  assert.ok(existsSync(new URL('../public/tg-pattern.svg', import.meta.url)), 'public/tg-pattern.svg exists');
-  const svg = readFileSync(new URL('../public/tg-pattern.svg', import.meta.url), 'utf8');
+test('the doodle tile is served from lib with intrinsic dimensions and isolated wallpaper layers', async () => {
+  assert.ok(existsSync(new URL('../lib/tg-pattern.svg', import.meta.url)), 'lib/tg-pattern.svg exists');
+  assert.ok(existsSync(new URL('../app/api/telegram-pattern/route.js', import.meta.url)), 'pattern API route exists');
+  const svg = readFileSync(new URL('../lib/tg-pattern.svg', import.meta.url), 'utf8');
   assert.match(svg, /width="1440"/);
   assert.match(svg, /height="2960"/);
   assert.match(svg, /viewBox="0 0 1440 2960"/);
