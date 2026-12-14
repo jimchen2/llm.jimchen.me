@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, ListGroup } from 'react-bootstrap';
 import ChatAvatar from './ChatAvatar';
 import ConversationMenu from './ConversationMenu';
+import RandomUsageChart from './RandomUsageChart';
+import SiteUsage from './SiteUsage';
 import { getModeLabel, normalizeMode } from '../lib/modes';
 import { isArchived } from '../lib/archiveState';
 
@@ -132,6 +134,7 @@ export default function Sidebar({
       </div>
 
       <div className="flex-grow-1 overflow-auto p-2" onScroll={handleScroll}>
+        {showArchive && <><RandomUsageChart token={dbToken} /><SiteUsage token={dbToken} /></>}
         <ListGroup variant="flush">
           {(showArchive ? archivedItems : conversations).map(c => {
             // Each conversation carries the mode it was created with, so the
