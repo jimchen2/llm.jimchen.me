@@ -132,6 +132,10 @@ export default function App({ routeMode = "default" }) {
   const [messages, setMessages] = useState({});
   const [currentId, setCurrentId] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [showArchive, setShowArchive] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('view') === 'archive') setShowArchive(true);
+  }, []);
   // When true, only the user's own turns stay visible — bot replies are
   // hidden from the list (kept in state, nothing is deleted).
   const [showOwnOnly, setShowOwnOnly] = useState(false);
@@ -978,6 +982,7 @@ export default function App({ routeMode = "default" }) {
           <SettingsPanel
             show={showSettings}
             onHide={handleHideSettings}
+            onOpenArchive={() => setShowArchive(true)}
             settings={settings}
             setSettings={setSettings}
             onSave={saveSettings}
@@ -999,6 +1004,8 @@ export default function App({ routeMode = "default" }) {
           hasMore={hasMoreConv}
           isLoading={isLoadingConv}
           onCollapse={() => setSidebarCollapsed(true)}
+          showArchive={showArchive}
+          setShowArchive={setShowArchive}
         />
         )}
       </div>
@@ -1020,6 +1027,7 @@ export default function App({ routeMode = "default" }) {
               showHeading={false}
               show={showSettings}
               onHide={handleHideSettings}
+              onOpenArchive={() => { setShowArchive(true); setShowMobileMenu(true); }}
               settings={settings}
               setSettings={setSettings}
               onSave={saveSettings}
@@ -1040,6 +1048,8 @@ export default function App({ routeMode = "default" }) {
             loadMore={() => loadConversations(settings.dbToken, conversations.length)}
             hasMore={hasMoreConv}
             isLoading={isLoadingConv}
+            showArchive={showArchive}
+            setShowArchive={setShowArchive}
           />
           )}
         </Offcanvas.Body>

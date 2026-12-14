@@ -17,6 +17,7 @@ export default function SettingsPanel({
   show,
   showHeading = true,
   onHide,
+  onOpenArchive,
   settings,
   setSettings,
   onSave,
@@ -59,12 +60,10 @@ export default function SettingsPanel({
     return () => clearTimeout(timer);
   }, [show, openModeDropdown]);
 
-  // The archived chats are kept out of sight on a page of their own (/archive):
-  // the chat list has no folder and no badge for them any more, so this button
-  // is the way in. Close the panel first, then go there.
+  // Open the archive in the existing sidebar instead of navigating away.
   const openArchivePage = () => {
     onHide?.();
-    window.location.href = '/archive';
+    onOpenArchive?.();
   };
 
   const handleThemeChange = async (newTheme) => {
@@ -296,13 +295,11 @@ export default function SettingsPanel({
               onClick={openArchivePage}
             >
               <ArchiveIcon />
-              <span className="settings-archive-label">Open archived chats</span>
+              <span className="settings-archive-label">Show archived chats in sidebar</span>
               <span className="settings-archive-arrow" aria-hidden="true">↗</span>
             </Button>
             <Form.Text className="text-muted">
-              Archived chats are kept off the chat list and wait on a page of
-              their own. A chat idle for more than a day is archived
-              automatically.
+              Archived conversations appear in the sidebar. A chat idle for more than a day is archived automatically.
             </Form.Text>
           </Form.Group>
         </Form>
