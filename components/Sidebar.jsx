@@ -33,11 +33,21 @@ export default function Sidebar({
   loadMore,
   hasMore,
   isLoading,
-  onCollapse
+  onCollapse,
+  showArchive = false,
+  setShowArchive = () => {},
 }) {
 
   // The row whose popup menu is open (right-click / long press).
   const [menu, setMenu] = useState(null);
+  const [archivedItems, setArchivedItems] = useState([]);
+  useEffect(() => {
+    if (!showArchive || !dbToken) return;
+    fetch('/api/archive?offset=0&limit=1000', { headers: { 'x-db-token': dbToken } })
+      .then((response) => response.ok ? response.json() : { items: [] })
+      .then((data) => setArchivedItems(Array.isArray(data.items) ? data.items : []))
+      .catch(() => setArchivedItems([]));
+  }, [showArchive, dbToken]);
   const longPressTimer = useRef(null);
   const longPressFired = useRef(false);
 
@@ -106,7 +116,8 @@ export default function Sidebar({
         )}
         {/* Telegram-only heading. Hidden by globals.css outside that theme,
             where the original stacked "+ New Chat" header stays as it was. */}
-        <div className="chat-sidebar-heading" aria-hidden="true">Chats</div>
+        <div className="chat-sidebar-heading" aria-hidden="true">{showArchive ? 'Archived chats' : 'Chats'}</div>
+        {showArchive && <Button variant="outline-light" size="sm" onClick={() => setShowArchive(false)}>‹ Back to chats</Button>}
         <Button
           variant="outline-light"
           className="w-100 fw-bold chat-new-chat"
@@ -122,7 +133,7 @@ export default function Sidebar({
 
       <div className="flex-grow-1 overflow-auto p-2" onScroll={handleScroll}>
         <ListGroup variant="flush">
-          {conversations.map(c => {
+          {(showArchive ? archivedItems : conversations).map(c => {
             // Each conversation carries the mode it was created with, so the
             // Telegram theme can show what kind of conversation the row is.
             const conversationMode = normalizeMode(c.mode);
@@ -168,8 +179,10 @@ export default function Sidebar({
                   aria-label={isArchivedRow ? 'Unarchive this conversation' : 'Archive this conversation'}
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (isArchivedRow) onUnarchiveConversation(c.id);
-                    else onArchiveConversation(c.id);
+                    if (isArchivedRow) {
+                      onUnarchiveConversation(c.id);
+                      setArchivedItems((items) => items.filter((item) => item.id !== c.id));
+                    } else onArchiveConversation(c.id);
                   }}
                 >
                   <ArchiveIcon unarchive={isArchivedRow} />
