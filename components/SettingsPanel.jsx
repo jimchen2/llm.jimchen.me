@@ -152,14 +152,15 @@ export default function SettingsPanel({
     }
   };
 
-  // Settings mode: while the panel is open, 1 / 2 / 3 jump straight to
-  // Default / Russian / Short conversation mode, and 4 to random mode
-  // (available and fully usable on every device). Ignored while the user is
+  // Settings mode: while the panel is open, 1 / 2 jump straight to
+  // Default / Russian mode, and 4 to random mode
+  // (available and fully usable on every device). Short conversation mode's
+  // shortcut is temporarily disabled with its website entry. Ignored while the user is
   // typing in a form field or while modifier keys are held.
   useEffect(() => {
     if (!show) return;
 
-    const MODE_BY_KEY = { '1': 'default', '2': 'grammar', '3': 'practical', '4': 'random' };
+    const MODE_BY_KEY = { '1': 'default', '2': 'grammar', '4': 'random' };
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -258,6 +259,7 @@ export default function SettingsPanel({
                 >
                   Russian mode ↗ (2)
                 </Dropdown.Item>
+                {/* Short conversation mode is temporarily hidden from the website.
                 <Dropdown.Item
                   active={settings.mode === 'practical'}
                   onClick={() => {
@@ -267,6 +269,7 @@ export default function SettingsPanel({
                 >
                   Short conversation mode ↗ (3)
                 </Dropdown.Item>
+                */}
                 <Dropdown.Item
                   active={settings.mode === 'random'}
                   onClick={() => {
