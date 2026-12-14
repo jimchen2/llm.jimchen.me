@@ -133,9 +133,14 @@ export default function App({ routeMode = "default" }) {
   const [currentId, setCurrentId] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showArchive, setShowArchive] = useState(false);
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('view') === 'archive') setShowArchive(true);
-  }, []);
+  // True when this visit started at /archive (or ?view=archive). The URL stays
+  // /archive for that sidebar view until a chat is opened or the archive is
+  // closed; opening the archive from Settings does not rewrite the address.
+  const archiveFromRouteRef = useRef(false);
+  const handleSetShowArchive = (open) => {
+    if (!open) archiveFromRouteRef.current = false;
+    setShowArchive(Boolean(open));
+  };
   // When true, only the user's own turns stay visible — bot replies are
   // hidden from the list (kept in state, nothing is deleted).
   const [showOwnOnly, setShowOwnOnly] = useState(false);
@@ -181,6 +186,18 @@ export default function App({ routeMode = "default" }) {
     dbToken: "",
     mode: routeMode,
   });
+
+  useEffect(() => {
+    const path = window.location.pathname;
+    const view = new URLSearchParams(window.location.search).get("view");
+    if (path === "/archive" || view === "archive") {
+      archiveFromRouteRef.current = true;
+      setShowArchive(true);
+      // On a phone the list lives in the drawer; open it so /archive is the
+      // archive, not an empty chat pane behind a closed menu.
+      setShowMobileMenu(true);
+    }
+  }, []);
 
   const homePath = getModeHomePath(routeMode);
   const pageMode = routeMode === "default" ? settings.mode : routeMode;
@@ -448,10 +465,21 @@ export default function App({ routeMode = "default" }) {
         "",
         chatPath(activeConversation, getConversationMode(activeConversation))
       );
-    } else {
-      window.history.pushState({}, "", homePath);
+      return;
     }
-  }, [activeConversation, conversations, pageMode]);
+
+    // Visiting /archive opens the sidebar archive; keep that address until a
+    // chat is selected or the archive is closed. Opening it from Settings
+    // leaves the current mode URL alone.
+    if (showArchive && archiveFromRouteRef.current) {
+      if (window.location.pathname !== "/archive") {
+        window.history.replaceState({}, "", "/archive");
+      }
+      return;
+    }
+
+    window.history.pushState({}, "", homePath);
+  }, [activeConversation, conversations, pageMode, showArchive]);
 
   const loadConversations = (dbToken, offset = 0) => {
     setIsLoadingConv(true);
@@ -529,9 +557,9 @@ export default function App({ routeMode = "default" }) {
   };
 
   // Archive a chat, or put an archived one back. The archive itself is not
-  // listed here any more: it lives on its own page (/archive, reached from
-  // Settings → Archived chats), so archiving simply takes the chat out of this
-  // list and unarchiving brings it back. The server keeps the truth.
+  // listed here any more: it lives in the sidebar archive view (Settings →
+  // Archived chats, or /archive), so archiving simply takes the chat out of
+  // this list and unarchiving brings it back. The server keeps the truth.
   const handleArchiveConversation = async (id, archived) => {
     if (!settings.dbToken) return;
     const source = findConversation(id);
@@ -550,7 +578,7 @@ export default function App({ routeMode = "default" }) {
         setConversations((prev) => prev.filter((c) => c.id !== id));
         if (source) {
           // The chat may still be open here: keep its row so the mode stays
-          // right, but out of the list — it now lives on /archive.
+          // right, but out of the list — it now lives in the sidebar archive.
           setHiddenConversations((prev) =>
             prev.some((c) => c.id === id) ? prev : [...prev, { ...source, archived: true }]
           );
@@ -1005,7 +1033,7 @@ export default function App({ routeMode = "default" }) {
           isLoading={isLoadingConv}
           onCollapse={() => setSidebarCollapsed(true)}
           showArchive={showArchive}
-          setShowArchive={setShowArchive}
+          setShowArchive={handleSetShowArchive}
         />
         )}
       </div>
@@ -1049,7 +1077,7 @@ export default function App({ routeMode = "default" }) {
             hasMore={hasMoreConv}
             isLoading={isLoadingConv}
             showArchive={showArchive}
-            setShowArchive={setShowArchive}
+            setShowArchive={handleSetShowArchive}
           />
           )}
         </Offcanvas.Body>

@@ -146,7 +146,7 @@ test('the archive count matches the archive index', async () => {
   await redis.zrem(ARCHIVE_INDEX_KEY, 'counted');
 });
 
-// The /archive page says how long a chat has been sitting in the archive.
+// How long a chat has been sitting in the archive, as the UI phrases it.
 test('the archive page phrases how long ago a chat was archived', () => {
   const now = Date.parse('2026-03-10T12:00:00Z');
   const ago = (ms) => now - ms;

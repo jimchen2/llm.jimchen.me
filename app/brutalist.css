@@ -280,58 +280,12 @@ html[data-theme="brutalist"] .chat-sidebar .btn-dark:hover:not(:disabled) {
   border-color: var(--acid);
 }
 
-/* The archive page (/archive) follows the hard-edged look: a black panel on
-   the white field, outlined in acid from the inside so it needs no margin. */
-html[data-theme="brutalist"] .archive-page {
-  background: var(--paper);
-}
-
-html[data-theme="brutalist"] .archive-pane {
-  border: 0 !important;
-  box-shadow: inset 0 0 0 3px var(--acid);
-}
-
-html[data-theme="brutalist"] .archive-hint {
-  color: rgba(255, 255, 255, 0.7);
-  font-family: var(--brutalist-mono);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-html[data-theme="brutalist"] .archive-row-meta {
-  color: var(--acid);
-  font-family: var(--brutalist-mono);
-}
-
-html[data-theme="brutalist"] .archive-empty {
-  color: var(--paper);
-  font-family: var(--brutalist-mono);
-}
-
-html[data-theme="brutalist"] .chat-archive-count {
-  color: var(--ink);
-  background: var(--acid);
-  border-radius: 0;
-  font-family: var(--brutalist-mono);
-}
-
 html[data-theme="brutalist"] .settings-archive-button {
   gap: 0.5rem;
 }
 
 html[data-theme="brutalist"] .settings-archive-icon {
   fill: currentColor;
-}
-
-html[data-theme="brutalist"] .chat-sidebar .chat-archive-bar,
-html[data-theme="brutalist"] .chat-mobile-sidebar .chat-archive-bar {
-  border-bottom: 2px solid var(--paper) !important;
-  color: var(--paper);
-  font-family: var(--brutalist-mono);
-}
-
-html[data-theme="brutalist"] .chat-archive-back {
-  color: var(--paper);
 }
 
 /* The popup menu on a chat row. */

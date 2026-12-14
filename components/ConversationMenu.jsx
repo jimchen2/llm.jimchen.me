@@ -5,7 +5,8 @@
 // menu bubble as the message actions, so it looks the same in every theme.
 //
 // A conversation is only ever archived, never deleted from the GUI: Archive
-// takes it out of the chat list, and Unarchive on /archive puts it back.
+// takes it out of the chat list, and Unarchive in the sidebar archive puts it
+// back.
 
 import MessageMenu from './MessageMenu';
 
