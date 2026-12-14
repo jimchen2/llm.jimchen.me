@@ -130,7 +130,7 @@ test('every mode has a display label, unresolved and unknown modes stay neutral'
   assert.equal(getModeLabel('nonsense'), 'Coding mode');
 });
 
-// Each mode lives on its own route, and the archive page opens a chat on the
+// Each mode lives on its own route, and opening an archived chat uses the
 // route of the mode it belongs to, so the prefixes have to be derived in one
 // place instead of being spelled out per page.
 test('modes map to their own routes', () => {

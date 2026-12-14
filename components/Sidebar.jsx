@@ -19,10 +19,10 @@ const ArchiveIcon = ({ unarchive = false }) => (
   </svg>
 );
 
-// The chat list, and nothing but the chat list: archived conversations are not
-// shown here and there is no folder to open. They live on their own page
-// (/archive), reached from Settings → Archived chats, so a chat that is
-// archived simply leaves this list until it is unarchived there.
+// The chat list, or the archived list when showArchive is on. Archived
+// conversations are not mixed into the current chats; they are reached from
+// Settings → Archived chats (or /archive), so a chat that is archived simply
+// leaves this list until it is unarchived there.
 export default function Sidebar({
   conversations,
   onArchiveConversation,
@@ -210,16 +210,19 @@ export default function Sidebar({
       </div>
 
       {menu && (() => {
-        const target = conversations.find((c) => c.id === menu.id);
+        const target = (showArchive ? archivedItems : conversations).find((c) => c.id === menu.id);
         if (!target) return null;
         return (
           <ConversationMenu
             x={menu.x}
             y={menu.y}
-            archived={isArchived(target)}
+            archived={showArchive || isArchived(target)}
             onClose={() => setMenu(null)}
             onArchive={() => onArchiveConversation(target.id)}
-            onUnarchive={() => onUnarchiveConversation(target.id)}
+            onUnarchive={() => {
+              onUnarchiveConversation(target.id);
+              setArchivedItems((items) => items.filter((item) => item.id !== target.id));
+            }}
           />
         );
       })()}
