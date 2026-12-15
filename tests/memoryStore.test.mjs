@@ -29,6 +29,9 @@ test('memory store is seeded with the sample conversations', async () => {
   assert.equal(parsed.length, 4);
   assert.equal(parsed[0].parent_id, null);
   assert.equal(parsed[1].parent_id, parsed[0].id);
+  // Seeded assistant replies carry the model that produced them, so the
+  // sample history shows per-message model labels from the start.
+  assert.ok(parsed.filter((m) => m.role === 'assistant').every((m) => m.model === 'gemini-3.8-flash'));
 });
 
 test('memory store supports the writes the API routes make', async () => {

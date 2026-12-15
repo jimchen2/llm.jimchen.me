@@ -195,7 +195,13 @@ export default function MessageNode({
               isUser ? 'bg-white' : 'bg-light'
             }`}
           >
-            <strong className="text-secondary text-truncate">{isUser ? 'You' : modelName}</strong>
+            {/* A bot message shows the model that produced it (stored on the
+                message itself), not the model currently selected in settings —
+                the model can change between messages. Older messages saved
+                before per-message models fall back to the current model name. */}
+            <strong className="text-secondary text-truncate">
+              {isUser ? 'You' : (msg.model || modelName)}
+            </strong>
 
             {/* Every appearance except Telegram keeps the actions pinned to the
                 top of the message; Telegram shows them in the popup menu. */}

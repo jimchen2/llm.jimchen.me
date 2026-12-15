@@ -64,3 +64,21 @@ test('a missing source row falls back to the page mode, not to coding mode', () 
   assert.equal(getBranchMode(undefined, undefined), 'default');
   assert.equal(getBranchMode({ id: 'a', mode: '' }, ''), 'default');
 });
+
+// Every bot message keeps the model that produced it; a branch is a copy of
+// the history, so the copied replies carry their original model labels — not
+// the model currently selected when the branch was made.
+test('branch copies keep the model that produced each original reply', () => {
+  const original = [
+    { id: 'q1', parent_id: null, role: 'user', content: 'One', created_at: 1000 },
+    { id: 'a1', parent_id: 'q1', role: 'assistant', content: 'First', created_at: 2000, model: 'gemini-3.8-flash' },
+    { id: 'q2', parent_id: 'a1', role: 'user', content: 'Two', created_at: 3000 },
+    { id: 'a2', parent_id: 'q2', role: 'assistant', content: 'Second', created_at: 4000, model: 'gemini-3.1-pro' },
+  ];
+  let nextId = 0;
+  const copies = buildBranchMessages(original, 'branch', () => `copy-${++nextId}`, 9999);
+  assert.equal(copies[0].model, undefined); // user turns carry no model
+  assert.equal(copies[1].model, 'gemini-3.8-flash');
+  assert.equal(copies[2].model, undefined);
+  assert.equal(copies[3].model, 'gemini-3.1-pro');
+});
