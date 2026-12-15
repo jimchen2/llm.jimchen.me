@@ -7,7 +7,7 @@ import Sidebar from "../components/Sidebar";
 import SettingsPanel from "../components/SettingsPanel";
 import MessageNode from "../components/MessageNode";
 import ChatAvatar from "../components/ChatAvatar";
-import { updateReplyContent } from "../lib/replyContent";
+import { updateReplyContent, updateReplyModel } from "../lib/replyContent";
 import { buildBranchMessages, getBranchMode } from "../lib/branching";
 import {
   getModeChatPath,
@@ -753,9 +753,19 @@ export default function App({ routeMode = "default" }) {
     // tick as another update (a streamed chunk, a deletion) is never dropped —
     // building from the render-time snapshot used to resurrect messages that
     // had just been deleted and lose concurrent stream writes.
+    // Every bot message carries the model that generated it. The server
+    // resolves the model from the settings saved in Redis (the current one) and
+    // returns it, so the placeholder starts with what this tab knows and is
+    // corrected below if Redis holds a different model.
     const addedMessages = {
       [userMsgId]: { id: userMsgId, parent_id: parentId, role: "user", content },
-      [botMsgId]: { id: botMsgId, parent_id: userMsgId, role: "assistant", content: "" },
+      [botMsgId]: {
+        id: botMsgId,
+        parent_id: userMsgId,
+        role: "assistant",
+        content: "",
+        ...(settings.model ? { model: settings.model } : {}),
+      },
     };
     setMessages((prev) => ({ ...prev, ...addedMessages }));
     setCurrentId(botMsgId);
@@ -811,7 +821,21 @@ export default function App({ routeMode = "default" }) {
         throw new Error(`Server returned status ${response.status}`);
       }
 
+      // The reply was generated with the model currently saved in Redis (the
+      // user can change it at any time, including from another device), so pin
+      // that model on this bot message — not the tab's possibly stale value.
+      // Opening the stream first keeps the subscription timing unchanged while
+      // the small JSON body is read.
+      const chatResultPromise = response.json().catch(() => null);
+
       const source = new EventSource(`/api/chatstream?id=${botMsgId}&dbToken=${encodeURIComponent(settings.dbToken)}`);
+
+      chatResultPromise.then((chatResult) => {
+        const replyModel = chatResult?.model;
+        if (replyModel) {
+          setMessages((prev) => updateReplyModel(prev, botMsgId, replyModel));
+        }
+      });
 
       // Keep the text with its stream so switching away and back between
       // chunks doesn't lose the prefix of an in-progress reply.

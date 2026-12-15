@@ -10,11 +10,25 @@ import {
 } from "@/lib/modes";
 import { allowsRandomMode } from "@/lib/desktopGate";
 import { getConversationTtlSeconds, isArchived } from "@/lib/archive";
+import { SETTINGS_KEY, resolveRequestModel } from "@/lib/settings";
 
 export async function POST(req) {
   const { messages, userMsgId, botMsgId, parentId, conversationId, model, mode } = await req.json();
   const userMsg = messages.length > 0 ? messages[messages.length - 1] : null;
   const msgKey = `msgs:${conversationId}`;
+
+  // The model the user has saved in Redis is the current one — it can change
+  // while a tab is open (or on another device), so the request's own `model`
+  // is only a fallback. The reply is generated with this model, and the model
+  // is stored on the bot message itself so every message keeps the model that
+  // produced it even after the setting changes again.
+  let rawSettings = null;
+  try {
+    rawSettings = await redis.get(SETTINGS_KEY);
+  } catch {
+    // A settings read failure falls back to the request's model below.
+  }
+  const resolvedModel = resolveRequestModel(rawSettings, model);
 
   // The computer-only write gate for random mode is currently disabled:
   // allowsRandomMode() accepts every device (its original User-Agent + header
@@ -71,10 +85,12 @@ export async function POST(req) {
     pipeline.hset(msgKey, userMsgId, JSON.stringify(userPayload));
   }
 
-  // Create Bot Message placeholder
+  // Create Bot Message placeholder. `model` records which model produced this
+  // reply, so the message keeps its own model label even after the user
+  // switches to a different model later.
   const botPayload = {
     id: botMsgId, conversation_id: conversationId, parent_id: userMsgId || parentId,
-    role: "assistant", content: "", created_at: Date.now() + 1
+    role: "assistant", content: "", model: resolvedModel, created_at: Date.now() + 1
   };
   pipeline.hset(msgKey, botMsgId, JSON.stringify(botPayload));
 
@@ -127,7 +143,7 @@ export async function POST(req) {
         : contextMessages;
 
     await callLLM({
-      model,
+      model: resolvedModel,
       messages: llmMessages,
       onChunk: async (chunk) => {
         finalContent += chunk;
@@ -148,5 +164,7 @@ export async function POST(req) {
     });
   });
 
-  return NextResponse.json({ success: true });
+  // Tell the client which model this reply was started with: it may differ
+  // from what the tab had in memory if the model changed in Redis meanwhile.
+  return NextResponse.json({ success: true, model: resolvedModel });
 }
