@@ -23,12 +23,19 @@ import {
 } from "../lib/desktopGate";
 import { applyThemePreference, normalizeTheme } from "../lib/theme";
 import { readActiveTheme } from "../lib/useActiveTheme";
+import { conversationDraftKey, newChatDraftKey, readDraft, writeDraft } from "../lib/drafts";
 
 // Placeholder sent in x-db-token while the server runs in test mode (TEST_MODE=true).
 const TEST_MODE_TOKEN = "test-mode";
 
-const ChatInput = ({ onSend, placeholder, disabled = false, inputRef }) => {
-  const [input, setInput] = useState("");
+// The prompt composer at the bottom of the chat. Its unsent text is kept
+// as a Telegram-style draft under `draftKey` (the open conversation, or
+// this mode's "new chat"): switching chats, switching modes or reloading
+// puts the text back, and sending it clears the draft.
+const ChatInput = ({ onSend, placeholder, disabled = false, inputRef, draftKey = null }) => {
+  // Start from the saved draft so returning to a chat restores exactly
+  // what was left unsent there.
+  const [input, setInput] = useState(() => readDraft(draftKey));
   const textareaRef = useRef(null);
 
   const setRefs = useCallback(
@@ -43,11 +50,31 @@ const ChatInput = ({ onSend, placeholder, disabled = false, inputRef }) => {
     [inputRef]
   );
 
+  // Keep the textarea tall enough for whatever it holds — a restored
+  // multi-line draft on mount, the text as it grows, and the empty state
+  // after a send.
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [input]);
+
+  // The parent keys this component by draftKey, so a chat or mode switch
+  // remounts it and the initializer above restores the draft. This re-read
+  // is a safety net for any path that changes draftKey without a remount;
+  // while the user types under one key it does not run, so it can never
+  // overwrite a keystroke.
+  useEffect(() => {
+    setInput(readDraft(draftKey));
+  }, [draftKey]);
+
   const submitMessage = () => {
     if (disabled || !input.trim()) return;
     onSend(input);
+    // The text was sent: it is a message now, not a draft.
     setInput("");
-    if (textareaRef.current) textareaRef.current.style.height = "auto";
+    writeDraft(draftKey, "");
   };
 
   const handleKeyDown = (e) => {
@@ -69,6 +96,9 @@ const ChatInput = ({ onSend, placeholder, disabled = false, inputRef }) => {
         value={input}
         onChange={(e) => {
           setInput(e.target.value);
+          // Save on every keystroke: switching chats, modes or tabs must
+          // never lose what has been typed but not sent.
+          writeDraft(draftKey, e.target.value);
           e.target.style.height = "auto";
           e.target.style.height = `${e.target.scrollHeight}px`;
         }}
@@ -981,6 +1011,15 @@ export default function App({ routeMode = "default" }) {
   const conversationLimitReached =
     Number.isFinite(maxMessages) && activePath.length >= maxMessages;
 
+  // Where the composer's draft lives: one per conversation, and one per
+  // mode for the "new chat" composer, so unsent text survives switching
+  // chats and switching modes (mode switches navigate to another route).
+  // pageMode is always set (it starts as the route's own mode), so the
+  // key is available before settings resolve too.
+  const draftKey = activeConversation
+    ? conversationDraftKey(activeConversation)
+    : newChatDraftKey(pageMode);
+
   return (
     <Container fluid className="chat-app-root p-0 overflow-hidden d-flex" style={{ height: "100dvh" }}>
       {/* Access Password Prompt Modal */}
@@ -1218,10 +1257,14 @@ export default function App({ routeMode = "default" }) {
               </div>
             )}
             <ChatInput
-              // Re-mount when the UI mode becomes known so the placeholder is
-              // right from the first paint instead of updating in place.
-              key={`${activeConversation || "new-chat"}:${uiMode ?? "pending"}`}
+              // Keyed by the draft it restores: a chat or mode switch
+              // remounts the composer with that chat's (or mode's) unsent
+              // text, the way Telegram reopens a draft. The placeholder
+              // still updates in place when the mode resolves, so anything
+              // typed while settings load is not thrown away.
+              key={draftKey || "composer"}
               inputRef={chatInputRef}
+              draftKey={draftKey}
               onSend={(text) => sendMessage(text)}
               placeholder={
                 randomReadOnly

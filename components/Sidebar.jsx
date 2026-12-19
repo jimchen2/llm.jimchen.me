@@ -7,6 +7,12 @@ import RandomUsageChart from './RandomUsageChart';
 import SiteUsage from './SiteUsage';
 import { getModeLabel, normalizeMode } from '../lib/modes';
 import { isArchived } from '../lib/archiveState';
+import {
+  conversationDraftKey,
+  draftPreview,
+  readAllDrafts,
+  DRAFT_CHANGED_EVENT,
+} from '../lib/drafts';
 
 // The box-with-a-lid icon Telegram uses for "archive" / "unarchive".
 const ArchiveIcon = ({ unarchive = false }) => (
@@ -43,6 +49,30 @@ export default function Sidebar({
   // The row whose popup menu is open (right-click / long press).
   const [menu, setMenu] = useState(null);
   const [archivedItems, setArchivedItems] = useState([]);
+  // Telegram-style drafts: every row shows "Draft: ..." while its
+  // conversation has unsent text in the composer. Kept as its own small
+  // state (fed by draft events) so typing in the composer updates just
+  // this list, not the whole app. `storage` covers drafts typed into
+  // another tab.
+  const [drafts, setDrafts] = useState(() => readAllDrafts());
+  useEffect(() => {
+    const sync = () => {
+      const next = readAllDrafts();
+      setDrafts((prev) => {
+        const keys = Object.keys(next);
+        const same =
+          keys.length === Object.keys(prev).length &&
+          keys.every((key) => prev[key] === next[key]);
+        return same ? prev : next;
+      });
+    };
+    window.addEventListener(DRAFT_CHANGED_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(DRAFT_CHANGED_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
   useEffect(() => {
     if (!showArchive || !dbToken) return;
     fetch('/api/archive?offset=0&limit=1000', { headers: { 'x-db-token': dbToken } })
@@ -144,6 +174,10 @@ export default function Sidebar({
             // this list. The flag is still read so a row that arrives archived
             // (another tab, a stale list) offers to put it back instead.
             const isArchivedRow = isArchived(c);
+            // Telegram's second line: while the conversation has unsent
+            // text in the composer it reads "Draft: ..." instead of the
+            // mode label, and goes back to the mode once sent.
+            const rowDraft = drafts[conversationDraftKey(c.id)];
             return (
               <ListGroup.Item 
                 as="div"
@@ -173,7 +207,19 @@ export default function Sidebar({
                 <ChatAvatar mode={conversationMode} className="chat-row-avatar" />
                 <div className="chat-row-text flex-grow-1 me-2">
                   <div className="chat-row-title text-truncate">{c.title}</div>
-                  <div className="chat-row-mode-label">{getModeLabel(conversationMode)}</div>
+                  <div
+                    className="chat-row-mode-label text-truncate"
+                    title={rowDraft || undefined}
+                  >
+                    {rowDraft ? (
+                      <>
+                        <span className="chat-row-draft-tag">Draft:</span>{' '}
+                        {draftPreview(rowDraft)}
+                      </>
+                    ) : (
+                      getModeLabel(conversationMode)
+                    )}
+                  </div>
                 </div>
                 <Button 
                   variant="link" 
