@@ -1210,6 +1210,14 @@ html[data-theme="telegram-dark"] .tg-wallpaper-pattern {
   color: rgba(255, 255, 255, 0.85);
 }
 
+/* Telegram's chat list: a conversation with unsent text in the composer
+   swaps its second line for "Draft: …" — the word stays red on the
+   normal preview color, the way the real client marks a draft. */
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-row-draft-tag {
+  color: var(--tg-error);
+  font-weight: 600;
+}
+
 /* The row's delete action only appears while the row is hovered, the way
    Web A reveals per-chat actions from the row itself. */
 :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .list-group-item .btn-link,
