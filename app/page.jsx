@@ -1110,7 +1110,9 @@ export default function App({ routeMode = "default" }) {
         className="chat-mobile-sidebar bg-dark text-light w-75"
       >
         <Offcanvas.Header closeButton closeVariant="white">
-          <Offcanvas.Title>{showSettings ? "Settings" : "Chats"}</Offcanvas.Title>
+          <Offcanvas.Title>
+            {showSettings ? "Settings" : showArchive ? "Archived chats" : "Chats"}
+          </Offcanvas.Title>
         </Offcanvas.Header>
         <Offcanvas.Body className="p-0 overflow-hidden">
           {showSettings && isMobileSidebar && showMobileMenu ? (
