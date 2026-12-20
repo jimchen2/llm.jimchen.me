@@ -1318,6 +1318,54 @@ html[data-theme="telegram-dark"] .tg-wallpaper-pattern {
   background: var(--tg-chat-hover);
 }
 
+/* ---- "Back to chats" in the archive list ---- */
+/* A pill in the archived-list header, kept at its natural size so the
+   heading can never squeeze it out of reach. */
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .chat-sidebar-back.btn {
+  order: 2;
+  flex: 0 0 auto;
+  padding: 0.3rem 0.75rem;
+  color: var(--tg-primary);
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .chat-sidebar-back.btn:hover:not(:disabled) {
+  color: var(--tg-primary-shade);
+  background: var(--tg-chat-hover);
+}
+
+/* The full-width copy in the footer, above the Settings row. */
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar > .chat-sidebar-footer .chat-sidebar-back-footer.btn {
+  justify-content: flex-start;
+  width: 100%;
+  padding: 0.55rem 0.625rem;
+  color: var(--tg-primary) !important;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar > .chat-sidebar-footer .chat-sidebar-back-footer.btn:hover:not(:disabled) {
+  color: var(--tg-primary-shade) !important;
+  background: var(--tg-chat-hover);
+}
+
+/* The mobile drawer normally gives the chat-list header no height (the drawer
+   title stands in for it). The archive needs that header back: it holds the
+   Back to chats button. */
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .offcanvas.chat-mobile-sidebar .chat-sidebar-archive .chat-sidebar-header {
+  height: auto;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.8125rem !important;
+}
+
 /* ---- Mobile drawer (Offcanvas) ---- */
 :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .offcanvas.chat-mobile-sidebar {
   width: min(26.5rem, 100vw) !important;

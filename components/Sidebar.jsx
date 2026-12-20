@@ -130,7 +130,7 @@ export default function Sidebar({
   };
 
   return (
-    <div className="chat-sidebar d-flex flex-column h-100 bg-dark text-light border-end border-secondary">
+    <div className={`chat-sidebar d-flex flex-column h-100 bg-dark text-light border-end border-secondary${showArchive ? ' chat-sidebar-archive' : ''}`}>
       <div className="chat-sidebar-header p-3 border-bottom border-secondary d-grid gap-2">
         {onCollapse && (
           <div className="chat-sidebar-collapse-wrap d-flex justify-content-end">
@@ -149,7 +149,18 @@ export default function Sidebar({
         {/* Telegram-only heading. Hidden by globals.css outside that theme,
             where the original stacked "+ New Chat" header stays as it was. */}
         <div className="chat-sidebar-heading" aria-hidden="true">{showArchive ? 'Archived chats' : 'Chats'}</div>
-        {showArchive && <Button variant="outline-light" size="sm" onClick={() => setShowArchive(false)}>‹ Back to chats</Button>}
+        {showArchive && (
+          <Button
+            variant="outline-light"
+            className="chat-sidebar-back"
+            onClick={() => setShowArchive(false)}
+            aria-label="Back to chats"
+            title="Back to chats"
+          >
+            <span className="chat-sidebar-back-arrow" aria-hidden="true">←</span>
+            Back to chats
+          </Button>
+        )}
         <Button
           variant="outline-light"
           className="w-100 fw-bold chat-new-chat"
@@ -249,7 +260,19 @@ export default function Sidebar({
         )}
       </div>
       
-      <div className="p-3 border-top border-secondary">
+      <div className="chat-sidebar-footer p-3 border-top border-secondary d-grid gap-2">
+        {showArchive && (
+          <Button
+            variant="outline-light"
+            className="chat-sidebar-back chat-sidebar-back-footer w-100"
+            onClick={() => setShowArchive(false)}
+            aria-label="Back to chats"
+            title="Back to chats"
+          >
+            <span className="chat-sidebar-back-arrow" aria-hidden="true">←</span>
+            Back to chats
+          </Button>
+        )}
         <Button variant="dark" className="w-100 text-start" onClick={() => setShowSettings(true)}>
           ⚙ Settings
         </Button>

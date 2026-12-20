@@ -188,8 +188,16 @@ export default function SettingsPanel({
   return (
     <section className="settings-panel chat-sidebar d-flex flex-column h-100 bg-dark text-light border-end border-secondary" aria-label="Settings">
       <header className="p-3 border-bottom border-secondary">
-        <Button variant="outline-light" size="sm" onClick={onHide} autoFocus>
-          ← Back to chats
+        <Button
+          variant="outline-light"
+          className="settings-back w-100"
+          onClick={onHide}
+          autoFocus
+          aria-label="Back to chats"
+          title="Back to chats"
+        >
+          <span className="settings-back-arrow" aria-hidden="true">←</span>
+          Back to chats
         </Button>
         {showHeading && <h2 className="h5 mt-3 mb-0">Settings</h2>}
       </header>
@@ -304,8 +312,19 @@ export default function SettingsPanel({
           </Form.Group>
         </Form>
       </div>
-      <footer className="p-3 border-top border-secondary">
+      <footer className="p-3 border-top border-secondary d-grid gap-2">
         <Button className="w-100" variant="primary" onClick={onSave}>Save Settings</Button>
+        {/* Always within reach: the settings form scrolls, this does not. */}
+        <Button
+          variant="outline-light"
+          className="settings-back settings-back-footer w-100"
+          onClick={onHide}
+          aria-label="Back to chats"
+          title="Back to chats"
+        >
+          <span className="settings-back-arrow" aria-hidden="true">←</span>
+          Back to chats
+        </Button>
       </footer>
     </section>
   );

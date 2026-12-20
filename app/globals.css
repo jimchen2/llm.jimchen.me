@@ -407,6 +407,34 @@ p:has(.katex-display) {
   opacity: 0.6;
 }
 
+/* "Back to chats", in the archive list and in Settings. It sits at the top of
+   the panel as before, and a second, full-width copy lives in the pinned
+   footer, so it stays reachable however far the list or the settings form has
+   scrolled. */
+.chat-sidebar-back,
+.settings-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chat-sidebar-back-arrow,
+.settings-back-arrow {
+  font-size: 1.05em;
+  line-height: 1;
+}
+
+/* The footer copies are full-width bars that read as an action, not a link. */
+.chat-sidebar-back-footer,
+.settings-back-footer {
+  flex: 0 0 auto;
+  padding-top: 0.45rem;
+  padding-bottom: 0.45rem;
+}
+
 /* The per-row action icons (archive / unarchive). */
 .chat-row-action svg {
   width: 1.1rem;
