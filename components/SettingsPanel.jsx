@@ -1,7 +1,7 @@
 // Inline settings view shared by the desktop and mobile sidebars.
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Form, Button, Dropdown } from 'react-bootstrap';
 import { applyThemePreference, normalizeTheme } from '../lib/theme';
 import useActiveTheme from '../lib/useActiveTheme';
@@ -39,6 +39,13 @@ export default function SettingsPanel({
   const [modeDropdownOpen, setModeDropdownOpen] = useState(false);
   const activeTheme = useActiveTheme();
   const [theme, setTheme] = useState(activeTheme);
+  // The panel took the focus itself when it had a Back button in the header.
+  // Focus the panel body instead, so the keyboard lands in Settings without
+  // sitting on a form control (1/2/4 must still switch modes).
+  const panelRef = useRef(null);
+  useEffect(() => {
+    if (show) panelRef.current?.focus();
+  }, [show]);
 
   // Sync the dropdown with the active appearance whenever it changes or the panel opens.
   useEffect(() => {
@@ -186,21 +193,18 @@ export default function SettingsPanel({
   }, [show, settings, routeMode, randomModeAvailable, onHide]);
 
   return (
-    <section className="settings-panel chat-sidebar d-flex flex-column h-100 bg-dark text-light border-end border-secondary" aria-label="Settings">
-      <header className="p-3 border-bottom border-secondary">
-        <Button
-          variant="outline-light"
-          className="settings-back w-100"
-          onClick={onHide}
-          autoFocus
-          aria-label="Back to chats"
-          title="Back to chats"
-        >
-          <span className="settings-back-arrow" aria-hidden="true">←</span>
-          Back to chats
-        </Button>
-        {showHeading && <h2 className="h5 mt-3 mb-0">Settings</h2>}
-      </header>
+    <section
+      ref={panelRef}
+      className="settings-panel chat-sidebar d-flex flex-column h-100 bg-dark text-light border-end border-secondary"
+      aria-label="Settings"
+      tabIndex={-1}
+    >
+      {/* The mobile drawer already shows "Settings" in its own header. */}
+      {showHeading && (
+        <header className="p-3 border-bottom border-secondary">
+          <h2 className="h5 mb-0">Settings</h2>
+        </header>
+      )}
       <div className="settings-panel-body flex-grow-1 overflow-auto p-3">
         <Form
           onSubmit={(e) => {
