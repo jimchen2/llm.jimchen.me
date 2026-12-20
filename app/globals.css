@@ -407,10 +407,9 @@ p:has(.katex-display) {
   opacity: 0.6;
 }
 
-/* "Back to chats", in the archive list and in Settings. It sits at the top of
-   the panel as before, and a second, full-width copy lives in the pinned
-   footer, so it stays reachable however far the list or the settings form has
-   scrolled. */
+/* "Back to chats", in the archive list and in Settings. It lives in the pinned
+   footer of each panel, so it stays reachable however far the list or the
+   settings form has scrolled. */
 .chat-sidebar-back,
 .settings-back {
   display: inline-flex;
@@ -433,6 +432,12 @@ p:has(.katex-display) {
   flex: 0 0 auto;
   padding-top: 0.45rem;
   padding-bottom: 0.45rem;
+}
+
+/* Settings takes focus when it opens (there is no Back button to land on any
+   more); the panel itself is a programmatic focus target, not a control. */
+.settings-panel:focus {
+  outline: none;
 }
 
 /* The per-row action icons (archive / unarchive). */
