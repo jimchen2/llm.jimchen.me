@@ -23,20 +23,33 @@ import {
 } from "../lib/desktopGate";
 import { applyThemePreference, normalizeTheme } from "../lib/theme";
 import { readActiveTheme } from "../lib/useActiveTheme";
-import { conversationDraftKey, newChatDraftKey, readDraft, writeDraft } from "../lib/drafts";
+import {
+  DRAFT_STORAGE_KEY,
+  adoptDraft,
+  fetchServerDraft,
+  flushPendingDraftSync,
+  readDraft,
+  readDraftEnvelope,
+  reconcileDrafts,
+  syncDraftToServer,
+  writeDraft,
+} from "../lib/drafts";
 
 // Placeholder sent in x-db-token while the server runs in test mode (TEST_MODE=true).
 const TEST_MODE_TOKEN = "test-mode";
 
-// The prompt composer at the bottom of the chat. Its unsent text is kept
-// as a Telegram-style draft under `draftKey` (the open conversation, or
-// this mode's "new chat"): switching chats, switching modes or reloading
-// puts the text back, and sending it clears the draft.
-const ChatInput = ({ onSend, placeholder, disabled = false, inputRef, draftKey = null }) => {
-  // Start from the saved draft so returning to a chat restores exactly
-  // what was left unsent there.
-  const [input, setInput] = useState(() => readDraft(draftKey));
+// The prompt composer at the bottom of the chat. Its unsent text is the
+// one unified draft (see lib/drafts): the same text in every chat, mode and
+// device — switching chats or modes never swaps it for another draft, and
+// sending the message clears it everywhere.
+const ChatInput = ({ onSend, placeholder, disabled = false, inputRef, dbToken = "" }) => {
+  // Start from the locally cached draft so the box paints instantly; the
+  // server copy is reconciled in below once the token is known.
+  const [input, setInput] = useState(() => readDraft());
   const textareaRef = useRef(null);
+  // True once the user has typed (or sent) in this mount: a late-arriving
+  // server draft must never overwrite those keystrokes.
+  const userEditedRef = useRef(false);
 
   const setRefs = useCallback(
     (node) => {
@@ -60,21 +73,68 @@ const ChatInput = ({ onSend, placeholder, disabled = false, inputRef, draftKey =
     el.style.height = `${el.scrollHeight}px`;
   }, [input]);
 
-  // The parent keys this component by draftKey, so a chat or mode switch
-  // remounts it and the initializer above restores the draft. This re-read
-  // is a safety net for any path that changes draftKey without a remount;
-  // while the user types under one key it does not run, so it can never
-  // overwrite a keystroke.
+  // Once authenticated, reconcile the local cache with the server's draft
+  // (the same unified draft on every device): the newer updatedAt wins. A
+  // newer local draft is pushed straight up; an older one is replaced by
+  // the server's. Keystrokes typed before the fetch returns always win.
   useEffect(() => {
-    setInput(readDraft(draftKey));
-  }, [draftKey]);
+    if (!dbToken) return;
+    let cancelled = false;
+    fetchServerDraft(dbToken).then((serverEnv) => {
+      if (cancelled || !serverEnv || userEditedRef.current) return;
+      const localEnv = readDraftEnvelope();
+      const winner = reconcileDrafts(localEnv, serverEnv);
+      if (winner.draft !== localEnv.draft || winner.updatedAt !== localEnv.updatedAt) {
+        adoptDraft(winner);
+        setInput(winner.draft);
+      }
+      if (winner.draft !== serverEnv.draft || winner.updatedAt !== serverEnv.updatedAt) {
+        syncDraftToServer(winner, dbToken, { immediate: true });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [dbToken]);
+
+  // Another tab of this browser updated the cached draft: adopt it unless
+  // the user is typing in this tab right now.
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key !== DRAFT_STORAGE_KEY) return;
+      if (document.activeElement === textareaRef.current) return;
+      setInput(readDraft());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  // Flush any debounced server save when the tab is hidden/closed, and on
+  // unmount (a mode switch navigates to another route and unmounts us), so
+  // the last keystrokes reach the server instead of dying with the timer.
+  useEffect(() => {
+    const flush = () => flushPendingDraftSync();
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      flush();
+    };
+  }, []);
 
   const submitMessage = () => {
     if (disabled || !input.trim()) return;
     onSend(input);
-    // The text was sent: it is a message now, not a draft.
+    // The text was sent: it is a message now, not a draft. Clear it
+    // everywhere at once (immediate, so the tombstone beats other devices'
+    // older cached copies).
+    userEditedRef.current = true;
     setInput("");
-    writeDraft(draftKey, "");
+    writeDraft("", dbToken, { immediate: true });
   };
 
   const handleKeyDown = (e) => {
@@ -95,10 +155,12 @@ const ChatInput = ({ onSend, placeholder, disabled = false, inputRef, draftKey =
         style={{ resize: "none", maxHeight: "200px", overflowY: "auto" }}
         value={input}
         onChange={(e) => {
+          userEditedRef.current = true;
           setInput(e.target.value);
-          // Save on every keystroke: switching chats, modes or tabs must
-          // never lose what has been typed but not sent.
-          writeDraft(draftKey, e.target.value);
+          // Save on every keystroke (cached instantly, synced debounced):
+          // switching chats, modes, tabs or devices must never lose what
+          // has been typed but not sent.
+          writeDraft(e.target.value, dbToken);
           e.target.style.height = "auto";
           e.target.style.height = `${e.target.scrollHeight}px`;
         }}
@@ -1011,15 +1073,6 @@ export default function App({ routeMode = "default" }) {
   const conversationLimitReached =
     Number.isFinite(maxMessages) && activePath.length >= maxMessages;
 
-  // Where the composer's draft lives: one per conversation, and one per
-  // mode for the "new chat" composer, so unsent text survives switching
-  // chats and switching modes (mode switches navigate to another route).
-  // pageMode is always set (it starts as the route's own mode), so the
-  // key is available before settings resolve too.
-  const draftKey = activeConversation
-    ? conversationDraftKey(activeConversation)
-    : newChatDraftKey(pageMode);
-
   return (
     <Container fluid className="chat-app-root p-0 overflow-hidden d-flex" style={{ height: "100dvh" }}>
       {/* Access Password Prompt Modal */}
@@ -1259,14 +1312,12 @@ export default function App({ routeMode = "default" }) {
               </div>
             )}
             <ChatInput
-              // Keyed by the draft it restores: a chat or mode switch
-              // remounts the composer with that chat's (or mode's) unsent
-              // text, the way Telegram reopens a draft. The placeholder
-              // still updates in place when the mode resolves, so anything
-              // typed while settings load is not thrown away.
-              key={draftKey || "composer"}
+              // No keying by chat/mode: there is one unified draft, so the
+              // composer (and its text) simply stays put across switches.
+              // The placeholder still updates in place when the mode
+              // resolves, so anything typed while settings load is kept.
               inputRef={chatInputRef}
-              draftKey={draftKey}
+              dbToken={settings.dbToken}
               onSend={(text) => sendMessage(text)}
               placeholder={
                 randomReadOnly
