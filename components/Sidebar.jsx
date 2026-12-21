@@ -8,9 +8,8 @@ import SiteUsage from './SiteUsage';
 import { getModeLabel, normalizeMode } from '../lib/modes';
 import { isArchived } from '../lib/archiveState';
 import {
-  conversationDraftKey,
   draftPreview,
-  readAllDrafts,
+  readDraft,
   DRAFT_CHANGED_EVENT,
 } from '../lib/drafts';
 
@@ -49,23 +48,15 @@ export default function Sidebar({
   // The row whose popup menu is open (right-click / long press).
   const [menu, setMenu] = useState(null);
   const [archivedItems, setArchivedItems] = useState([]);
-  // Telegram-style drafts: every row shows "Draft: ..." while its
-  // conversation has unsent text in the composer. Kept as its own small
-  // state (fed by draft events) so typing in the composer updates just
-  // this list, not the whole app. `storage` covers drafts typed into
-  // another tab.
-  const [drafts, setDrafts] = useState(() => readAllDrafts());
+  // The one unified draft (see lib/drafts): a single unsent text shared by
+  // every conversation, mode and device. It is shown as "Draft: ..." on the
+  // row of the chat that is open — that is where the composer is holding it
+  // — and follows along when another chat is opened. Kept as its own small
+  // state (fed by draft events) so typing in the composer updates just this
+  // list, not the whole app. `storage` covers drafts typed into another tab.
+  const [draft, setDraft] = useState(() => readDraft());
   useEffect(() => {
-    const sync = () => {
-      const next = readAllDrafts();
-      setDrafts((prev) => {
-        const keys = Object.keys(next);
-        const same =
-          keys.length === Object.keys(prev).length &&
-          keys.every((key) => prev[key] === next[key]);
-        return same ? prev : next;
-      });
-    };
+    const sync = () => setDraft(readDraft());
     window.addEventListener(DRAFT_CHANGED_EVENT, sync);
     window.addEventListener('storage', sync);
     return () => {
@@ -173,10 +164,11 @@ export default function Sidebar({
             // this list. The flag is still read so a row that arrives archived
             // (another tab, a stale list) offers to put it back instead.
             const isArchivedRow = isArchived(c);
-            // Telegram's second line: while the conversation has unsent
-            // text in the composer it reads "Draft: ..." instead of the
-            // mode label, and goes back to the mode once sent.
-            const rowDraft = drafts[conversationDraftKey(c.id)];
+            // Telegram's second line: while a draft is unsent it reads
+            // "Draft: ..." instead of the mode label on the open chat's
+            // row (the composer there is holding the one unified draft),
+            // and goes back to the mode once sent.
+            const rowDraft = c.id === activeConversation ? draft : '';
             return (
               <ListGroup.Item 
                 as="div"
