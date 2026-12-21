@@ -2109,6 +2109,39 @@ html[data-theme="telegram-dark"] .tg-wallpaper-pattern {
 }
 
 /* ==================================================================== */
+/* MESSAGE EDIT — the text drops into the composer (Web A style)        */
+/* ==================================================================== */
+/* The bar above the composer names the message being edited and fuses
+   with the pill below it: same fill, matching top corners, the pill's
+   own footer shadow, and a hairline divider over the input. */
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-edit-bar {
+  padding: 0.625rem 1rem;
+  color: var(--tg-text);
+  background: var(--tg-background);
+  border: 0;
+  border-bottom: 1px solid var(--tg-borders);
+  border-radius: var(--tg-radius-messages) var(--tg-radius-messages) 0 0;
+  box-shadow: var(--tg-shadow-footer);
+}
+
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-edit-bar-close {
+  color: var(--tg-text);
+}
+
+/* Continue the bar's left edge into the pill: square the input's
+   top-left corner (the pill rule rounds every corner). */
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-composer-shell:has(.chat-edit-bar) .input-group > .form-control {
+  border-top-left-radius: 0 !important;
+}
+
+/* The message whose text sits in the composer is outlined in the
+   accent so the pair — bubble up there, text down here — reads as one. */
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .message-card.is-editing {
+  outline: 2px solid var(--tg-primary);
+  outline-offset: -2px;
+}
+
+/* ==================================================================== */
 /* COMPOSER                                                             */
 /* ==================================================================== */
 /* Web A's composer: a white pill (0.9375rem radius, squared bottom-right
