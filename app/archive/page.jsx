@@ -1,11 +1,7 @@
-// app/archive/page.jsx
-'use client';
+import { redirect } from 'next/navigation';
 
-// /archive is not a separate page. It opens the same chat UI with the
-// archived list already showing in the sidebar — the same view Settings →
-// Archived chats switches to.
-import App from '../page';
-
+// Keep archived conversations available from Settings, but /archive should no
+// longer open the archive view directly.
 export default function ArchiveRoute() {
-  return <App />;
+  redirect('/');
 }

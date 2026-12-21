@@ -220,7 +220,7 @@ export default function App({ routeMode = "default" }) {
   useEffect(() => {
     const path = window.location.pathname;
     const view = new URLSearchParams(window.location.search).get("view");
-    if (path === "/archive" || view === "archive") {
+    if (view === "archive") {
       archiveFromRouteRef.current = true;
       setShowArchive(true);
       // On a phone the list lives in the drawer; open it so /archive is the
