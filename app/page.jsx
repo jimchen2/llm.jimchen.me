@@ -42,14 +42,27 @@ const TEST_MODE_TOKEN = "test-mode";
 // one unified draft (see lib/drafts): the same text in every chat, mode and
 // device — switching chats or modes never swaps it for another draft, and
 // sending the message clears it everywhere.
-const ChatInput = ({ onSend, placeholder, disabled = false, inputRef, dbToken = "" }) => {
+//
+// When `editing` is set ({ id, content }) the composer switches to
+// Telegram-style editing: the message's text drops into this box (the bar
+// above it says what is being edited), Enter or Save writes it back, and Esc
+// cancels. The unified draft is untouched underneath — it reappears the
+// moment the edit ends.
+const ChatInput = ({ onSend, placeholder, disabled = false, inputRef, dbToken = "", editing = null, onCancelEdit, onSaveEdit }) => {
   // Start from the locally cached draft so the box paints instantly; the
   // server copy is reconciled in below once the token is known.
   const [input, setInput] = useState(() => readDraft());
+  // The text of the message being edited. Kept separate from the draft so
+  // neither can clobber the other: typing here never writes the draft, and
+  // draft syncs never overwrite what is being edited.
+  const [editText, setEditText] = useState("");
   const textareaRef = useRef(null);
   // True once the user has typed (or sent) in this mount: a late-arriving
   // server draft must never overwrite those keystrokes.
   const userEditedRef = useRef(false);
+
+  // Whatever the box shows right now: the edit in progress, or the draft.
+  const shownValue = editing ? editText : input;
 
   const setRefs = useCallback(
     (node) => {
@@ -64,14 +77,39 @@ const ChatInput = ({ onSend, placeholder, disabled = false, inputRef, dbToken = 
   );
 
   // Keep the textarea tall enough for whatever it holds — a restored
-  // multi-line draft on mount, the text as it grows, and the empty state
-  // after a send.
+  // multi-line draft on mount, the text as it grows, the message dropped
+  // in for editing, and the empty state after a send.
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${el.scrollHeight}px`;
-  }, [input]);
+  }, [shownValue]);
+
+  // Edit starts: seed the box with the message's text. The unified draft
+  // below is left alone; it reappears the moment the edit ends.
+  const pendingCaretRef = useRef(false);
+  useEffect(() => {
+    if (!editing) return;
+    pendingCaretRef.current = true;
+    setEditText(editing.content);
+  }, [editing]);
+
+  // Once the seeded text has actually landed in the box, focus it and park
+  // the caret at the end, ready to type (Telegram opens the edit the same
+  // way). The flag makes this a one-shot for the start of each edit, so
+  // ordinary typing never drags the caret back to the end, and the value
+  // check waits for the seeded text instead of measuring the old content.
+  useEffect(() => {
+    if (!pendingCaretRef.current) return;
+    const el = textareaRef.current;
+    if (!el || !editing) return;
+    if (el.value !== editing.content) return;
+    pendingCaretRef.current = false;
+    el.focus();
+    const end = el.value.length;
+    el.setSelectionRange(end, end);
+  }, [shownValue, editing]);
 
   // Once authenticated, reconcile the local cache with the server's draft
   // (the same unified draft on every device): the newer updatedAt wins. A
@@ -127,6 +165,14 @@ const ChatInput = ({ onSend, placeholder, disabled = false, inputRef, dbToken = 
   }, []);
 
   const submitMessage = () => {
+    // In edit mode Enter/Save writes the edit back; the draft underneath
+    // is not sent and not cleared. An empty edit is never saved (Telegram
+    // disables Save the same way).
+    if (editing) {
+      if (!editText.trim()) return;
+      onSaveEdit(editText);
+      return;
+    }
     if (disabled || !input.trim()) return;
     onSend(input);
     // The text was sent: it is a message now, not a draft. Clear it
@@ -138,6 +184,11 @@ const ChatInput = ({ onSend, placeholder, disabled = false, inputRef, dbToken = 
   };
 
   const handleKeyDown = (e) => {
+    if (e.key === "Escape" && editing) {
+      e.preventDefault();
+      onCancelEdit();
+      return;
+    }
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       submitMessage();
@@ -145,46 +196,94 @@ const ChatInput = ({ onSend, placeholder, disabled = false, inputRef, dbToken = 
   };
 
   return (
-    <InputGroup>
-      <Form.Control
-        ref={setRefs}
-        as="textarea"
-        rows={1}
-        className="shadow-none border-secondary fs-5"
-        autoFocus
-        style={{ resize: "none", maxHeight: "200px", overflowY: "auto" }}
-        value={input}
-        onChange={(e) => {
-          userEditedRef.current = true;
-          setInput(e.target.value);
-          // Save on every keystroke (cached instantly, synced debounced):
-          // switching chats, modes, tabs or devices must never lose what
-          // has been typed but not sent.
-          writeDraft(e.target.value, dbToken);
-          e.target.style.height = "auto";
-          e.target.style.height = `${e.target.scrollHeight}px`;
-        }}
-        onKeyDown={handleKeyDown}
-        placeholder={placeholder}
-        disabled={disabled}
-      />
-      <Button
-        variant="primary"
-        className="chat-send-button px-3 px-md-4 fw-bold"
-        onClick={submitMessage}
-        disabled={disabled}
-        aria-label="Send message"
-        title="Send message (Enter)"
-      >
-        <span className="chat-send-label">Send</span>
-        <svg className="chat-send-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path
-            fill="currentColor"
-            d="M3.4 20.4 20.6 12.5c.8-.4.8-1.6 0-2L3.4 2.6c-.7-.3-1.4.3-1.3 1l1 5.6 9.6 1.6-9.6 1.6-1 5.6c-.1.7.6 1.3 1.3 1Z"
-          />
-        </svg>
-      </Button>
-    </InputGroup>
+    <>
+      {/* Telegram's edit header, fused to the top of the box below: names
+          the message being edited and carries the cancel (×). */}
+      {editing && (
+        <div className="chat-edit-bar">
+          <svg className="chat-edit-bar-icon" viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+            <path d="M17 3a2.83 2.83 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5z" />
+          </svg>
+          <span className="chat-edit-bar-label">Edit message</span>
+          <button
+            type="button"
+            className="chat-edit-bar-close"
+            onClick={onCancelEdit}
+            aria-label="Cancel editing"
+            title="Cancel editing (Esc)"
+          >
+            <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+      )}
+      <InputGroup>
+        <Form.Control
+          ref={setRefs}
+          as="textarea"
+          rows={1}
+          className="shadow-none border-secondary fs-5"
+          autoFocus
+          style={{ resize: "none", maxHeight: "200px", overflowY: "auto" }}
+          value={shownValue}
+          onChange={(e) => {
+            if (editing) {
+              // Editing never writes the unified draft: this text belongs to
+              // the message until Save puts it back.
+              setEditText(e.target.value);
+              e.target.style.height = "auto";
+              e.target.style.height = `${e.target.scrollHeight}px`;
+              return;
+            }
+            userEditedRef.current = true;
+            setInput(e.target.value);
+            // Save on every keystroke (cached instantly, synced debounced):
+            // switching chats, modes, tabs or devices must never lose what
+            // has been typed but not sent.
+            writeDraft(e.target.value, dbToken);
+            e.target.style.height = "auto";
+            e.target.style.height = `${e.target.scrollHeight}px`;
+          }}
+          onKeyDown={handleKeyDown}
+          placeholder={editing ? "Edit message" : placeholder}
+          disabled={disabled && !editing}
+        />
+        <Button
+          variant="primary"
+          className="chat-send-button px-3 px-md-4 fw-bold"
+          onClick={submitMessage}
+          disabled={editing ? !editText.trim() : disabled}
+          aria-label={editing ? "Save edited message" : "Send message"}
+          title={editing ? "Save edit (Enter)" : "Send message (Enter)"}
+        >
+          <span className="chat-send-label">{editing ? "Save" : "Send"}</span>
+          {editing ? (
+            // Checkmark in place of the paper plane while editing — the same
+            // swap Telegram makes (the Telegram themes show the icon, every
+            // other theme shows the label).
+            <svg className="chat-send-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <polyline
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                points="20 6 9 17 4 12"
+              />
+            </svg>
+          ) : (
+            <svg className="chat-send-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path
+                fill="currentColor"
+                d="M3.4 20.4 20.6 12.5c.8-.4.8-1.6 0-2L3.4 2.6c-.7-.3-1.4.3-1.3 1l1 5.6 9.6 1.6-9.6 1.6-1 5.6c-.1.7.6 1.3 1.3 1Z"
+              />
+            </svg>
+          )}
+        </Button>
+      </InputGroup>
+    </>
   );
 };
 
@@ -222,6 +321,11 @@ export default function App({ routeMode = "default" }) {
   const [hiddenConversations, setHiddenConversations] = useState([]);
   const [activeConversation, setActiveConversation] = useState(null);
   const [messages, setMessages] = useState({});
+  // The message currently being edited (Telegram-style): { id, content }.
+  // Its text lives in the composer at the bottom — Edit drops it down there
+  // instead of opening an inline form inside the bubble, and the bubble
+  // stays outlined while the edit is in progress.
+  const [editing, setEditing] = useState(null);
   const [currentId, setCurrentId] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showArchive, setShowArchive] = useState(false);
@@ -522,17 +626,6 @@ export default function App({ routeMode = "default" }) {
         }
       });
 
-    const handleSaveEdit = async (e) => {
-      const { id, content } = e.detail;
-      await fetch("/api/messages", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", "x-db-token": settings.dbToken },
-        body: JSON.stringify({ id, content }),
-      });
-      setMessages((prev) => ({ ...prev, [id]: { ...prev[id], content } }));
-    };
-    window.addEventListener("save-message-edit", handleSaveEdit);
-    return () => window.removeEventListener("save-message-edit", handleSaveEdit);
   }, []);
 
   const handleAuthSubmit = async (e) => {
@@ -572,6 +665,21 @@ export default function App({ routeMode = "default" }) {
 
     window.history.pushState({}, "", homePath);
   }, [activeConversation, conversations, pageMode, showArchive]);
+
+  // Editing is scoped to the conversation it started in: switching chats
+  // drops any in-progress edit and hands the composer back to the draft.
+  useEffect(() => {
+    setEditing(null);
+  }, [activeConversation]);
+
+  // Bring the message being edited into frame — Telegram scrolls it back
+  // into view when the edit opens, so its outline is visible above the box
+  // now holding its text.
+  useEffect(() => {
+    if (!editing) return;
+    const el = document.querySelector(".message-card.is-editing");
+    if (el) el.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [editing]);
 
   const loadConversations = (dbToken, offset = 0) => {
     setIsLoadingConv(true);
@@ -953,6 +1061,34 @@ export default function App({ routeMode = "default" }) {
 
   const handleCopy = (text) => navigator.clipboard.writeText(text);
 
+  // Telegram-style edit: the message's text drops down into the composer
+  // (see ChatInput) instead of an inline form inside the bubble.
+  const startEdit = (msg) => {
+    setEditing({ id: msg.id, content: msg.content });
+  };
+
+  const cancelEdit = () => setEditing(null);
+
+  const handleSaveEdit = async (content) => {
+    if (!editing) return;
+    const { id } = editing;
+    try {
+      const res = await fetch("/api/messages", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "x-db-token": settings.dbToken },
+        body: JSON.stringify({ id, content }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    } catch (err) {
+      // Keep the edit open: the text is still in the box, nothing is lost,
+      // and the user can retry Save instead of silently losing the change.
+      console.error("Failed to save edit:", err);
+      return;
+    }
+    setMessages((prev) => ({ ...prev, [id]: { ...prev[id], content } }));
+    setEditing(null);
+  };
+
   const handleBranch = async (msgId) => {
     if (!settings.dbToken) return;
     const path = [];
@@ -1291,6 +1427,8 @@ export default function App({ routeMode = "default" }) {
                     deleteMessage={deleteMessage}
                     modelName={settings.model}
                     readOnly={randomReadOnly}
+                    isEditing={editing?.id === msg.id}
+                    onEdit={startEdit}
                   />
                 );
               })}
@@ -1319,6 +1457,9 @@ export default function App({ routeMode = "default" }) {
               inputRef={chatInputRef}
               dbToken={settings.dbToken}
               onSend={(text) => sendMessage(text)}
+              editing={editing}
+              onCancelEdit={cancelEdit}
+              onSaveEdit={handleSaveEdit}
               placeholder={
                 randomReadOnly
                   ? "Random mode is read-only on this device"

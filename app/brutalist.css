@@ -687,6 +687,27 @@ html[data-theme="brutalist"] .chat-composer-shell .input-group > .btn:hover:not(
   background: var(--acid);
 }
 
+/* Edit bar fused to the composer: same hard rule, square corners, and the
+   same 5px offset shadow as the input group so the pair casts one edge. */
+html[data-theme="brutalist"] .chat-edit-bar {
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--hard-rule);
+  border-bottom: 0;
+  border-radius: 0;
+  box-shadow: 5px 5px 0 var(--ink);
+}
+
+html[data-theme="brutalist"] .chat-edit-bar-close {
+  color: var(--ink);
+}
+
+/* The message whose text sits in the composer gets a hard ink outline. */
+html[data-theme="brutalist"] .chat-app-root .message-card.is-editing {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+
 html[data-theme="brutalist"] .chat-composer-shell .alert-info {
   margin-bottom: 0.5rem;
   padding: 0.5rem 0.7rem;

@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Card, Button, ButtonGroup, Form } from 'react-bootstrap';
+import { Card, Button, ButtonGroup } from 'react-bootstrap';
 import { renderMessageMarkdown } from '../lib/messageMarkdown';
 import MessageMenu from './MessageMenu';
 import useActiveTheme from '../lib/useActiveTheme';
@@ -43,7 +43,7 @@ function MenuIcon({ name }) {
 }
 
 // Targets that keep their own behaviour: following a link, copying a code
-// block, typing in the edit box. Tapping those must not pop the message menu.
+// block. Tapping those must not pop the message menu.
 const INTERACTIVE_SELECTOR = 'a, button, input, textarea, select, label, option, summary';
 
 export default function MessageNode({
@@ -53,9 +53,14 @@ export default function MessageNode({
   // still shown in full, but the actions that change the conversation — Edit,
   // Branch and Delete — are hidden. Copy still works.
   readOnly = false,
+  // Telegram-style edit: the message text moves down into the composer
+  // instead of an inline form. The parent owns that edit state, so this
+  // message only reports the request (onEdit) and whether it is the one
+  // currently being edited (isEditing → the bubble stays outlined while
+  // the text sits in the box at the bottom).
+  isEditing = false,
+  onEdit,
 }) {
-  const [isEditing, setIsEditing] = useState(false);
-  const [editContent, setEditContent] = useState(msg.content);
 
   // The Telegram themes (light and dark) drop the action row from the top of
   // every message and open those actions from a context menu instead —
@@ -101,7 +106,8 @@ export default function MessageNode({
   }, []);
 
   // Right-click on a message: the Telegram menu replaces the browser's own.
-  // Selection and the edit box keep their native menu.
+  // Selection keeps its native menu, and while this message is being edited
+  // (its text lives in the composer) the menu stays out of the way.
   const openContextMenu = (e) => {
     if (!isTelegram || isEditing) return;
     if (e.target instanceof Element && e.target.closest(INTERACTIVE_SELECTOR)) return;
@@ -110,8 +116,9 @@ export default function MessageNode({
     setMenu({ x: e.clientX, y: e.clientY });
   };
 
-  // Single tap on a phone or tablet. Links, the code-block Copy button and the
-  // edit box keep their own click behaviour.
+  // Single tap on a phone or tablet. Links, the code-block Copy button and
+  // the composer keep their own click behaviour; a message whose text is in
+  // the composer for editing does not reopen the menu.
   const handleMessageClick = (e) => {
     if (!isTelegram || isEditing) return;
     const isTap = !isComputer || lastPointerType.current === 'touch' || lastPointerType.current === 'pen';
@@ -125,13 +132,6 @@ export default function MessageNode({
   const copyMessage = () => {
     handleCopy(msg.content);
     showToast('Copied');
-  };
-
-  const saveEdit = async () => {
-    window.dispatchEvent(new CustomEvent('save-message-edit', { 
-      detail: { id: msg.id, content: editContent } 
-    }));
-    setIsEditing(false);
   };
 
   // Event delegation to catch clicks on dynamically rendered copy buttons
@@ -151,7 +151,7 @@ export default function MessageNode({
   };
 
   const isUser = msg.role === 'user';
-  const renderedMessage = isEditing ? null : renderMessageMarkdown(msg.content || '*(typing...)*');
+  const renderedMessage = renderMessageMarkdown(msg.content || '*(typing...)*');
 
   // Telegram-style time label ("05:35 AM") for the bubble meta row. Message
   // timestamps are stored as epoch milliseconds.
@@ -183,7 +183,7 @@ export default function MessageNode({
         <Card
           className={`message-card mb-0 border-0 ${
             isUser ? 'message-card-user bg-white' : 'message-card-assistant bg-transparent shadow-none'
-          }`}
+          }${isEditing ? ' is-editing' : ''}`}
           onContextMenu={openContextMenu}
           onPointerDown={(e) => { lastPointerType.current = e.pointerType || 'mouse'; }}
           onClick={handleMessageClick}
@@ -213,7 +213,7 @@ export default function MessageNode({
                     <Button variant="outline-secondary" onClick={() => handleCopy(msg.content)}>Copy</Button>
                     {!readOnly && (
                       <>
-                        <Button variant="outline-secondary" onClick={() => setIsEditing(true)}>Edit</Button>
+                        <Button variant="outline-secondary" onClick={() => onEdit && onEdit(msg)}>Edit</Button>
                         <Button variant="outline-secondary" onClick={() => handleBranch(msg.id)}>Branch</Button>
                         <Button variant="outline-danger" onClick={() => deleteMessage(msg.id)}>Delete</Button>
                       </>
@@ -225,37 +225,27 @@ export default function MessageNode({
           </Card.Header>
 
           <Card.Body onClick={handleMarkdownClick}>
-            {isEditing ? (
-              <div className="d-flex flex-column gap-2">
-                <Form.Control as="textarea" rows={4} value={editContent} onChange={e => setEditContent(e.target.value)} />
-                <div>
-                  <Button size="sm" variant="success" className="me-2" onClick={saveEdit}>Save</Button>
-                  <Button size="sm" variant="secondary" onClick={() => setIsEditing(false)}>Cancel</Button>
+            {renderedMessage.type === 'text' ? (
+              <>
+                {/* The whole message could not be rendered, so it is shown
+                    as its original source. Say why, and set the text in a
+                    different face (see .message-plain-text) so it is not
+                    mistaken for a normally rendered reply. */}
+                <div className="message-render-error" role="note">
+                  {renderedMessage.reason === 'katex'
+                    ? 'KaTeX parse error — showing the raw message.'
+                    : 'Markdown parse error — showing the raw message.'}
                 </div>
-              </div>
+                <div className="markdown-body message-plain-text fs-5" style={{ fontSize: '1.1rem' }}>
+                  {renderedMessage.content}
+                </div>
+              </>
             ) : (
-              renderedMessage.type === 'text' ? (
-                <>
-                  {/* The whole message could not be rendered, so it is shown
-                      as its original source. Say why, and set the text in a
-                      different face (see .message-plain-text) so it is not
-                      mistaken for a normally rendered reply. */}
-                  <div className="message-render-error" role="note">
-                    {renderedMessage.reason === 'katex'
-                      ? 'KaTeX parse error — showing the raw message.'
-                      : 'Markdown parse error — showing the raw message.'}
-                  </div>
-                  <div className="markdown-body message-plain-text fs-5" style={{ fontSize: '1.1rem' }}>
-                    {renderedMessage.content}
-                  </div>
-                </>
-              ) : (
-                <div
-                  className="markdown-body fs-5"
-                  style={{ fontSize: '1.1rem' }}
-                  dangerouslySetInnerHTML={{ __html: renderedMessage.content }}
-                />
-              )
+              <div
+                className="markdown-body fs-5"
+                style={{ fontSize: '1.1rem' }}
+                dangerouslySetInnerHTML={{ __html: renderedMessage.content }}
+              />
             )}
             {timeLabel && <span className="message-time">{timeLabel}</span>}
           </Card.Body>
@@ -280,7 +270,7 @@ export default function MessageNode({
               type="button"
               role="menuitem"
               className="tg-menu-item"
-              onClick={() => { closeMenu(); setIsEditing(true); }}
+              onClick={() => { closeMenu(); onEdit && onEdit(msg); }}
             >
               <MenuIcon name="edit" />
               Edit
