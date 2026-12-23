@@ -1,4 +1,5 @@
 import { redis, redisSubscriber } from '@/lib/redis';
+import { subscribeRetryDelayMs } from '@/lib/redisPipeline';
 import {
   buildDiagnostic,
   logDiagnostic,
@@ -49,6 +50,10 @@ export async function GET(req) {
   let heartbeatTimer = null;
   let timeoutTimer = null;
   let donePollTimer = null;
+  let subscribeRetryTimer = null;
+  let subscribeAttempts = 0;
+  let lastSubscribeError = null;
+  let subscribeFailureLogged = false;
   // Has any reply chunk actually reached this client? Decides whether a
   // replayed finished reply should be sent in full (nothing seen yet) or
   // only its diagnostic (chunks already streamed live — resending the full
@@ -133,6 +138,7 @@ export async function GET(req) {
     if (heartbeatTimer) clearInterval(heartbeatTimer);
     if (timeoutTimer) clearTimeout(timeoutTimer);
     if (donePollTimer) clearInterval(donePollTimer);
+    if (subscribeRetryTimer) clearTimeout(subscribeRetryTimer);
     req.signal.removeEventListener('abort', onAbort);
     redisSubscriber.removeListener('message', handler);
     if (subscribed) {
@@ -143,6 +149,77 @@ export async function GET(req) {
       streamController?.close();
     } catch {
       // Stream may already be closed or errored by the client
+    }
+  };
+
+  // Subscribe with retry instead of failing the stream on the first error.
+  // A full Redis rejects SUBSCRIBE with "OOM command not allowed when used
+  // memory > 'maxmemory'" in ~2ms — long before the LLM (started by the
+  // matching POST /api/chat) has produced anything — and the old code sent
+  // that as a terminal 500 diagnostic and closed the stream. But generation
+  // is still running and checkDone() polls the replay record (a GET, which
+  // OOM does not reject) every DONE_POLL_MS regardless of subscription
+  // state, so keeping the stream open — retrying the subscribe with
+  // backoff, heartbeat running — lets a transient rejection (memory freed
+  // by an expiring/evicted key, a Redis restart finishing) recover into a
+  // normal reply instead of forcing the user to resend. Only the overall
+  // stream timeout below gives up, and its diagnostic then names the last
+  // subscribe error.
+  const handleSubscribeError = (err) => {
+    if (closed) return;
+    lastSubscribeError = err;
+    subscribeAttempts += 1;
+    if (!subscribeFailureLogged) {
+      subscribeFailureLogged = true;
+      const diagnostic = buildDiagnostic({
+        stage: 'open-stream',
+        endpoint: '/api/chatstream',
+        method: 'GET',
+        status: 500,
+        requestId,
+        serverRequestId: requestId,
+        botMsgId: id,
+        durationMs: Date.now() - startedAt,
+        error: err,
+        extra: { subscribingRetry: 'yes — stream kept open; subscribe retries with backoff and the replay-record poll continues' },
+      });
+      logDiagnostic(diagnostic, { level: 'warn' });
+      console.error(`Error subscribing to Redis channel ${targetChannel} (retrying)`, err);
+    }
+    subscribeRetryTimer = setTimeout(() => {
+      subscribeRetryTimer = null;
+      trySubscribe();
+    }, subscribeRetryDelayMs(subscribeAttempts));
+  };
+
+  const trySubscribe = () => {
+    if (closed || subscribed) return;
+    // ioredis invokes the callback with any error; the returned promise
+    // (and the in-memory test store, whose subscribe rejects without ever
+    // calling back) can also reject. The settled flag collapses both into
+    // one outcome per attempt.
+    let settled = false;
+    const onSubscribe = (err) => {
+      if (settled) return;
+      settled = true;
+      if (err) {
+        handleSubscribeError(err);
+        return;
+      }
+      subscribed = true;
+      subscribeAttempts = 0;
+      lastSubscribeError = null;
+      if (closed) {
+        Promise.resolve(redisSubscriber.unsubscribe(targetChannel)).catch(() => {});
+        return;
+      }
+      // The reply may already be finished (record written, [DONE] missed).
+      checkDone().catch(() => {});
+    };
+    try {
+      Promise.resolve(redisSubscriber.subscribe(targetChannel, onSubscribe)).catch(onSubscribe);
+    } catch (err) {
+      onSubscribe(err);
     }
   };
 
@@ -175,16 +252,25 @@ export async function GET(req) {
 
       timeoutTimer = setTimeout(() => {
         if (closed) return;
+        // If we never got subscribed, name that (e.g. Redis OOM) instead of
+        // a bare timeout — classifyFailure turns the OOM wording into the
+        // redis_oom kind/hint either way, but the message keeps the cause.
+        const error = lastSubscribeError
+          ? new Error(
+              `Stream timed out after ${Math.round(STREAM_TIMEOUT_MS / 1000)}s with no [DONE]; ` +
+              `never subscribed to Redis channel ${targetChannel}: ${lastSubscribeError?.message || lastSubscribeError}`
+            )
+          : new Error(`Stream timed out after ${Math.round(STREAM_TIMEOUT_MS / 1000)}s with no [DONE].`);
         const diagnostic = buildDiagnostic({
-          stage: 'read-stream',
+          stage: lastSubscribeError ? 'open-stream' : 'read-stream',
           endpoint: '/api/chatstream',
           method: 'GET',
-          status: null,
+          status: lastSubscribeError ? 500 : null,
           requestId,
           serverRequestId: requestId,
           botMsgId: id,
           durationMs: Date.now() - startedAt,
-          error: new Error(`Stream timed out after ${Math.round(STREAM_TIMEOUT_MS / 1000)}s with no [DONE].`),
+          error,
         });
         logDiagnostic(diagnostic);
         sendDiagnosticEvent(diagnostic);
@@ -192,36 +278,11 @@ export async function GET(req) {
       }, STREAM_TIMEOUT_MS);
 
       redisSubscriber.on('message', handler);
-      redisSubscriber.subscribe(targetChannel, (err) => {
-        if (err) {
-          // Used to be controller.error(err): the client only saw a generic
-          // connection failure with no status or reason. Send the structured
-          // diagnostic as an SSE error event instead.
-          const diagnostic = buildDiagnostic({
-            stage: 'open-stream',
-            endpoint: '/api/chatstream',
-            method: 'GET',
-            status: 500,
-            requestId,
-            serverRequestId: requestId,
-            botMsgId: id,
-            durationMs: Date.now() - startedAt,
-            error: err,
-          });
-          logDiagnostic(diagnostic);
-          console.error(`Error subscribing to Redis channel ${targetChannel}`, err);
-          sendDiagnosticEvent(diagnostic);
-          cleanup();
-          return;
-        }
-        subscribed = true;
-        if (closed) {
-          Promise.resolve(redisSubscriber.unsubscribe(targetChannel)).catch(() => {});
-          return;
-        }
-        // The reply may already be finished (record written, [DONE] missed).
-        checkDone().catch(() => {});
-      });
+      // Check the replay record immediately too: it does not depend on the
+      // subscription succeeding, so a fast-finished (or subscribe-rejected)
+      // reply is delivered by the poll even before/without a subscription.
+      checkDone().catch(() => {});
+      trySubscribe();
     },
     cancel() {
       cleanup();

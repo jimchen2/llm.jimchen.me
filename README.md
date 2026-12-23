@@ -214,6 +214,41 @@ Every mode uses the same `API_KEY` and `DEFAULT_MODEL`; there are no per-mode
 keys or models. `GEMINI_API_KEY` and the legacy `DEFAULT_MODE_API_KEY` are still
 accepted as aliases of `API_KEY`.
 
+#### When Redis runs out of memory (`OOM command not allowed…`)
+
+If sends fail with `OOM command not allowed when used memory > 'maxmemory'`
+(classified `redis_oom` in diagnostics), the Redis server is full: with the
+default `noeviction` policy it rejects every write — `HSET`, `SUBSCRIBE`,
+`PUBLISH` — while reads keep working, so the app half-breaks (settings and
+old chats load, new messages cannot). The reply in that diagnostic was
+**never saved**, so reloading the conversation cannot recover it; resend
+after freeing space.
+
+Fix it on the Redis server, not in the app:
+
+```bash
+redis-cli INFO memory                       # used_memory_human vs maxmemory_human
+redis-cli CONFIG GET maxmemory*             # limit + policy
+redis-cli --bigkeys                         # usually old msgs:* hashes dominate
+redis-cli MEMORY USAGE msgs:<id>            # one suspect conversation
+```
+
+Then either raise `maxmemory` (or the managed plan's memory/size), or delete
+old conversations (the app's Archive/chats Delete, or `UNLINK msgs:<id>
+conv:<id>` for a chosen chat). Two traps specific to this app:
+
+- The `volatile-*` eviction policies cannot help: random-mode and archived
+  conversations are stored **without a TTL**, and volatile policies only
+  evict keys that have one.
+- An `allkeys-*` policy would "fix" it by silently evicting live
+  conversations and messages. Free real space or raise the limit instead.
+
+The app helps as much as it can: `POST /api/chat` now fails immediately when
+Redis rejects the message save (instead of reporting success and dying at
+the stream), the live stream retries a rejected `SUBSCRIBE` with backoff
+and keeps polling the finished-reply record, and a transient full Redis no
+longer aborts a generation that is already running.
+
 #### Random mode (available on every device, no Redis expiry)
 
 Random mode is a normal mode, **fully usable on every device — phones and

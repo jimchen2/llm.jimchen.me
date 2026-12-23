@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { redis } from '@/lib/redis';
+import { execPipelineChecked } from '@/lib/redisPipeline';
+import { isRedisOomError } from '@/lib/diagnostics';
 import {
   DEFAULT_MODE,
   normalizeMode,
@@ -202,7 +204,22 @@ export async function POST(req) {
     pipeline.expire(CONVERSATION_INDEX_KEY, ttl);
   }
 
-  await pipeline.exec();
+  // Checked: a bare exec() resolves even when Redis OOM-rejects the ZADD/
+  // HSET, which used to report a created conversation that was never
+  // stored (and let the send proceed into a doomed stream). Fail here, at
+  // the create-conversation stage whose diagnostic the client renders,
+  // with the Redis error as the detail.
+  try {
+    await execPipelineChecked(pipeline);
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error: isRedisOomError(err) ? 'redis_oom' : 'internal_error',
+        detail: String(err?.message || err),
+      },
+      { status: 500 }
+    );
+  }
   return NextResponse.json({ success: true });
 }
 

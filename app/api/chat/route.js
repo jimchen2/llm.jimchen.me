@@ -1,5 +1,6 @@
 import { NextResponse, after } from "next/server";
 import { redis } from "@/lib/redis";
+import { execPipelineChecked } from "@/lib/redisPipeline";
 import { callLLM } from "@/lib/llm";
 import {
   getModeConfig,
@@ -324,7 +325,16 @@ export async function POST(req) {
       pipeline.hset(`conv:${conversationId}`, 'updated_at', Date.now());
     }
 
-    await pipeline.exec();
+    // Checked, not bare `exec()`: ioredis resolves a pipeline even when
+    // individual commands fail (one [err, result] pair each), so an
+    // unchecked exec silently "succeeded" when a full Redis OOM-rejected
+    // these HSETs — the user/bot messages were never stored, yet the client
+    // was told to open a stream for a reply that could not be saved, and
+    // died at open-stream with the OOM message two stages away from its
+    // cause. Throwing here lands in the catch below: structured 500 (kind
+    // redis_oom under OOM) and no LLM call is started for a reply Redis
+    // has just refused to store.
+    await execPipelineChecked(pipeline);
 
     // Background processing. A failure here happens AFTER this POST has
     // already returned success, so it can only reach the user through the
@@ -363,6 +373,60 @@ export async function POST(req) {
       try {
         let finalContent = "";
 
+        // Redis writes/publishes below are best-effort *individually*, never
+        // all-or-nothing. Under a full Redis (`OOM command not allowed…`)
+        // each of HSET / SET msgdone / PUBLISH is rejected on its own; the
+        // old sequence — hset, then set, then publish [DONE], all in one
+        // unguarded await chain — meant the first rejection skipped the
+        // rest, so [DONE] was never published and the stream hung until its
+        // timeout even for a reply that had fully generated. Isolating each
+        // step lets whichever path Redis still allows (reads/polls always
+        // work; writes may recover mid-generation) deliver what it can,
+        // and always attempts the closing [DONE]. Failures are logged once
+        // per step under this requestId instead of aborting generation.
+        const logRedisStepFailure = (label, err) => {
+          logDiagnostic(
+            buildDiagnostic({
+              stage: "llm",
+              endpoint: "/api/chat",
+              method: "POST",
+              requestId,
+              serverRequestId: requestId,
+              conversationId,
+              botMsgId,
+              userMsgId,
+              model: resolvedModel,
+              mode,
+              payloadBytes,
+              messageChars,
+              durationMs: Date.now() - startedAt,
+              error: err,
+              extra: { failedStep: label },
+            }),
+            { level: "warn" }
+          );
+        };
+        const bestEffort = async (label, fn) => {
+          try {
+            await fn();
+          } catch (err) {
+            logRedisStepFailure(label, err);
+          }
+        };
+        let publishFailureLogged = false;
+        let publishFailures = 0;
+        const safePublish = async (payload) => {
+          try {
+            await redis.publish(channel, payload);
+          } catch (err) {
+            publishFailures += 1;
+            if (!publishFailureLogged) {
+              publishFailureLogged = true;
+              logRedisStepFailure("publish", err);
+            }
+          }
+        };
+
         // Enforce the mode's memory server-side too, so capped modes stay capped
         // even if a client sends the full history: short conversation mode only
         // forwards its last few messages. The messages are still saved above
@@ -384,23 +448,38 @@ export async function POST(req) {
           messages: llmMessages,
           onChunk: async (chunk) => {
             finalContent += chunk;
-            await redis.publish(channel, JSON.stringify(chunk));
+            // A rejected publish (Redis OOM) must not abort an otherwise
+            // healthy generation: the text is already accumulated, the next
+            // chunk retries the publish, and the replay record written by
+            // onDone lets the still-connected stream client recover the
+            // full reply. (lib/llm.js also swallows onChunk errors into its
+            // parse-error catch, but that hid the failure entirely.)
+            await safePublish(JSON.stringify(chunk));
           },
           onDone: async () => {
             botPayload.content = finalContent;
             delete botPayload.diagnostic;
-            await redis.hset(msgKey, botMsgId, JSON.stringify(botPayload));
+            await bestEffort("save-bot-message", () =>
+              redis.hset(msgKey, botMsgId, JSON.stringify(botPayload))
+            );
             // Replay record for a stream client that subscribes after this
             // [DONE] publish (fast replies / fast errors race the client's
             // stream-open). Written BEFORE [DONE] so /api/chatstream can
             // always tell "finished with this content" from "still running".
-            await redis.set(
-              `msgdone:${botMsgId}`,
-              JSON.stringify({ content: finalContent, diagnostic: null }),
-              "EX",
-              DONE_REPLAY_TTL_SECONDS
+            await bestEffort("save-replay-record", () =>
+              redis.set(
+                `msgdone:${botMsgId}`,
+                JSON.stringify({ content: finalContent, diagnostic: null }),
+                "EX",
+                DONE_REPLAY_TTL_SECONDS
+              )
             );
-            await redis.publish(channel, "[DONE]");
+            await safePublish("[DONE]");
+            if (publishFailures > 0) {
+              console.warn(
+                `[chat-diagnostic] ${publishFailures} chunk publish(es) failed for ${requestId}; the saved/replayed reply is the recovery path`
+              );
+            }
           },
           onError: async (err) => {
             const diagnostic = buildDiagnostic({
@@ -424,29 +503,31 @@ export async function POST(req) {
             const errorMsg =
               `\n\n⚠️ **Generation failed.**\n\n${truncate(err?.message || "Unknown error")}` +
               `\n\nDiagnostic requestId: ${requestId} (search the server logs for it).`;
-            try {
-              botPayload.content = finalContent + errorMsg;
-              botPayload.diagnostic = diagnostic;
-              await redis.hset(msgKey, botMsgId, JSON.stringify(botPayload));
-              // Same replay record as onDone, written before publishing so
-              // a late subscriber gets the error text + diagnostic instead
-              // of hanging on a stream whose [DONE] already went out.
-              await redis.set(
+            // Each step isolated (see bestEffort above): Redis itself
+            // failing must not skip the remaining notifications — under
+            // OOM the old all-in-one try meant a rejected HSET also
+            // skipped the error text, the diagnostic and [DONE], leaving
+            // the stream to hang. The log line above still carries the
+            // requestId when nothing can be delivered.
+            botPayload.content = finalContent + errorMsg;
+            botPayload.diagnostic = diagnostic;
+            await bestEffort("save-error-message", () =>
+              redis.hset(msgKey, botMsgId, JSON.stringify(botPayload))
+            );
+            // Same replay record as onDone, written before publishing so
+            // a late subscriber gets the error text + diagnostic instead
+            // of hanging on a stream whose [DONE] already went out.
+            await bestEffort("save-replay-record", () =>
+              redis.set(
                 `msgdone:${botMsgId}`,
                 JSON.stringify({ content: finalContent + errorMsg, diagnostic }),
                 "EX",
                 DONE_REPLAY_TTL_SECONDS
-              );
-              await redis.publish(channel, JSON.stringify(errorMsg));
-              await redis.publish(channel, JSON.stringify({ __diagnostic: diagnostic }));
-              await redis.publish(channel, "[DONE]");
-            } catch (publishErr) {
-              // Redis itself is failing: there is nobody to publish to, but
-              // the log line above still carries the requestId.
-              console.error(
-                `[chat-diagnostic] failed to publish LLM error for ${requestId}: ${publishErr?.message || publishErr}`
-              );
-            }
+              )
+            );
+            await safePublish(JSON.stringify(errorMsg));
+            await safePublish(JSON.stringify({ __diagnostic: diagnostic }));
+            await safePublish("[DONE]");
           },
         });
       } catch (err) {
