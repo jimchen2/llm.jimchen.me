@@ -13,6 +13,7 @@ import {
   setConversationArchived,
   sweepAutoArchive,
 } from '@/lib/archive';
+import { listColdConversations, restoreConversation } from '@/lib/coldStorage';
 
 export async function GET(req) {
   const url = new URL(req.url);
@@ -28,12 +29,27 @@ export async function GET(req) {
 
   const { items, count } = await listArchivedConversations(redis, { offset, limit });
 
+  // Conversations idle for over a week live in Postgres; they continue the
+  // same list. If Postgres is down the Redis part is still worth showing.
+  let cold = { items: [], count: 0 };
+  let coldStorageError = false;
+  try {
+    cold = await listColdConversations(redis, {
+      offset: Math.max(0, offset - count),
+      limit: Math.max(0, limit - items.length),
+    });
+  } catch (err) {
+    coldStorageError = true;
+    console.error('Failed to list cold conversations', err);
+  }
+
   return NextResponse.json({
-    items: items.map((item) => ({
+    items: [...items, ...cold.items].map((item) => ({
       ...item,
       archived: true,
     })),
-    count,
+    count: count + cold.count,
+    coldStorageError,
     autoArchiveAfterMs: getAutoArchiveAfterMs(),
   });
 }
@@ -50,6 +66,7 @@ export async function POST(req) {
   if (!id) return NextResponse.json({ error: 'missing_id' }, { status: 400 });
 
   const archived = body.archived !== false;
+  await restoreConversation(redis, id);
   const updated = await setConversationArchived(redis, id, archived);
   if (!updated) {
     return NextResponse.json({ error: 'conversation_not_found' }, { status: 404 });
