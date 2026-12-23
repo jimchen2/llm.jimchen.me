@@ -491,6 +491,7 @@ export default function App({ routeMode = "default" }) {
         setSettings({
           dbToken: token,
           model: data.settings.model ?? "gemini-3.8-flash",
+          thinkingLevel: data.settings.thinkingLevel,
           mode: initialMode,
           theme: resolvedTheme,
         });
@@ -514,8 +515,8 @@ export default function App({ routeMode = "default" }) {
     setShowMobileMenu(true);
     setShowSettings(true);
     if (settings.dbToken) {
-      // Refresh model and theme from server, but don't reset mode — mode is
-      // per-conversation and only resets on page refresh or new chat.
+      // Refresh model, thinking level and theme from server, but don't reset
+      // mode — mode is per-conversation and only resets on page refresh or new chat.
       try {
         const res = await fetch("/api/settings", {
           headers: { "x-db-token": settings.dbToken },
@@ -529,6 +530,9 @@ export default function App({ routeMode = "default" }) {
             setSettings((prev) => ({
               ...prev,
               ...(data.settings.model ? { model: data.settings.model } : {}),
+              ...(data.settings.thinkingLevel
+                ? { thinkingLevel: data.settings.thinkingLevel }
+                : {}),
               ...(serverTheme ? { theme: serverTheme } : {}),
             }));
             if (serverTheme) {
@@ -889,6 +893,7 @@ export default function App({ routeMode = "default" }) {
         },
         body: JSON.stringify({
           model: settings.model,
+          thinkingLevel: settings.thinkingLevel,
           mode: settings.mode,
           theme: resolvedTheme,
         }),

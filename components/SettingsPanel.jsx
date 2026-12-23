@@ -4,6 +4,11 @@
 import { useState, useEffect, useRef } from 'react';
 import { Form, Button, Dropdown } from 'react-bootstrap';
 import { applyThemePreference, normalizeTheme } from '../lib/theme';
+import {
+  THINKING_LEVEL_LABELS,
+  getThinkingLevels,
+  resolveThinkingLevel,
+} from '../lib/thinking';
 import useActiveTheme from '../lib/useActiveTheme';
 
 // The box-with-a-lid icon Telegram uses for the archive.
@@ -127,6 +132,7 @@ export default function SettingsPanel({
           },
           body: JSON.stringify({
             model: settings.model,
+            thinkingLevel: settings.thinkingLevel,
             mode: newMode,
           }),
         });
@@ -236,6 +242,20 @@ export default function SettingsPanel({
               value={settings.model || ''} 
               onChange={e => setSettings({...settings, model: e.target.value})} 
             />
+          </Form.Group>
+
+          {/* Only the levels this model supports, following the Model field. */}
+          <Form.Group className="mb-3">
+            <Form.Label className="fw-bold" htmlFor="thinking-level-select">Thinking level</Form.Label>
+            <Form.Select
+              id="thinking-level-select"
+              value={resolveThinkingLevel(settings.model, settings.thinkingLevel)}
+              onChange={(e) => setSettings({ ...settings, thinkingLevel: e.target.value })}
+            >
+              {getThinkingLevels(settings.model).map((level) => (
+                <option key={level} value={level}>{THINKING_LEVEL_LABELS[level]}</option>
+              ))}
+            </Form.Select>
           </Form.Group>
           
           <Form.Group className="mb-3">

@@ -46,8 +46,8 @@ export async function POST(request) {
     // user). Random mode itself is read-only on a phone; that is enforced by
     // the chat UI, not by the settings endpoint.
     //
-    // Save general settings persistently (model, mode, theme — never system
-    // prompts, which live in the environment).
+    // Save general settings persistently (model, thinking level, mode, theme —
+    // never system prompts, which live in the environment).
     await redis.set(SETTINGS_KEY, JSON.stringify(nextSettings));
 
     return NextResponse.json({ success: true, settings: nextSettings });
