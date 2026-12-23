@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { updateReplyContent, updateReplyModel } from '../lib/replyContent.js';
+import { updateReplyContent, updateReplyModel, attachReplyDiagnostic } from '../lib/replyContent.js';
 
 test('late reply updates leave a different conversation or new chat untouched', () => {
   for (const view of [{ replyB: { content: 'B is streaming' } }, {}]) {
@@ -35,4 +35,25 @@ test('updateReplyModel pins the model the server resolved for that reply only', 
   assert.strictEqual(updateReplyModel(view, 'missing', 'gemini-3.1-pro'), view);
   assert.strictEqual(updateReplyModel(view, 'reply', ''), view);
   assert.strictEqual(updateReplyModel(view, 'reply', 'gemini-3.8-flash'), view);
+});
+
+test('attachReplyDiagnostic pins the diagnostic to the matching reply only', () => {
+  const view = {
+    user: { role: 'user', content: 'Hi' },
+    reply: { role: 'assistant', content: '⚠️ Failed' },
+    otherReply: { role: 'assistant', content: 'Old' },
+  };
+  const diagnostic = { stage: 'open-stream', status: 500, requestId: 'chat-1' };
+  const result = attachReplyDiagnostic(view, 'reply', diagnostic);
+  assert.deepEqual(result.reply.diagnostic, diagnostic);
+  // Content and neighbours untouched; input not mutated.
+  assert.equal(result.reply.content, '⚠️ Failed');
+  assert.strictEqual(result.user, view.user);
+  assert.strictEqual(result.otherReply, view.otherReply);
+  assert.equal(view.reply.diagnostic, undefined);
+
+  // Missing reply, missing diagnostic, or re-attaching the same object are no-ops.
+  assert.strictEqual(attachReplyDiagnostic(view, 'missing', diagnostic), view);
+  assert.strictEqual(attachReplyDiagnostic(view, 'reply', null), view);
+  assert.strictEqual(attachReplyDiagnostic(result, 'reply', diagnostic), result);
 });

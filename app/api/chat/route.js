@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { redis } from "@/lib/redis";
 import { callLLM } from "@/lib/llm";
 import {
@@ -11,160 +11,510 @@ import {
 import { allowsRandomMode } from "@/lib/desktopGate";
 import { getConversationTtlSeconds, isArchived } from "@/lib/archive";
 import { SETTINGS_KEY, resolveRequestModel } from "@/lib/settings";
+import {
+  buildDiagnostic,
+  logDiagnostic,
+  resolveRequestId,
+  serverErrorBody,
+  truncate,
+} from "@/lib/diagnostics";
+
+// Vercel rejects request bodies over ~4.5 MB before the function ever runs,
+// with a generic platform page. Rejecting just under that here (and on the
+// client, before sending) turns that into a clear, copyable 413 diagnostic
+// instead of an opaque "Failed to send message". The full history is
+// re-sent with every message, so one huge pasted message can push a
+// conversation over this even when each single message looks reasonable.
+export const MAX_CHAT_PAYLOAD_BYTES = 4_000_000;
+// How long a finished reply stays replayable for a stream client that
+// subscribed after [DONE] was already published (see /api/chatstream).
+const DONE_REPLAY_TTL_SECONDS = 300;
 
 export async function POST(req) {
-  const { messages, userMsgId, botMsgId, parentId, conversationId, model, mode } = await req.json();
-  const userMsg = messages.length > 0 ? messages[messages.length - 1] : null;
-  const msgKey = `msgs:${conversationId}`;
+  // One id per send attempt: the client generates it (x-request-id header),
+  // echoes it in its diagnostic panel, and every log line below carries it,
+  // so a copied report can be grepped in the server logs verbatim.
+  const requestId = resolveRequestId(
+    req.headers.get("x-request-id") || req.headers.get("x-client-request-id"),
+    "chat"
+  );
+  const startedAt = Date.now();
+  const headers = { "x-request-id": requestId };
+  let conversationId = null;
+  let botMsgId = null;
+  let userMsgId = null;
+  let mode = null;
+  let payloadBytes = null;
+  let messageChars = null;
 
-  // The model the user has saved in Redis is the current one — it can change
-  // while a tab is open (or on another device), so the request's own `model`
-  // is only a fallback. The reply is generated with this model, and the model
-  // is stored on the bot message itself so every message keeps the model that
-  // produced it even after the setting changes again.
-  let rawSettings = null;
   try {
-    rawSettings = await redis.get(SETTINGS_KEY);
-  } catch {
-    // A settings read failure falls back to the request's model below.
-  }
-  const resolvedModel = resolveRequestModel(rawSettings, model);
-
-  // The computer-only write gate for random mode is currently disabled:
-  // allowsRandomMode() accepts every device (its original User-Agent + header
-  // check is commented out in lib/desktopGate.js, kept for later). This check
-  // is kept here so the gate can be restored by uncommenting that code.
-  // Reading random conversations is not gated anywhere.
-  if (modeWriteRequiresComputer(mode) && !allowsRandomMode(req)) {
-    return NextResponse.json({ error: "random_mode_desktop_only" }, { status: 403 });
-  }
-
-  // Enforce the short-conversation cap on the server as well as in the UI.
-  // Count the ancestry before accepting another complete user/assistant turn.
-  const maxMessages = getModeMaxMessages(mode);
-  if (userMsgId && Number.isFinite(maxMessages)) {
-    const stored = await redis.hgetall(msgKey);
-    let cursor = parentId;
-    let pathLength = 0;
-    const visited = new Set();
-    while (cursor && stored[cursor] && !visited.has(cursor)) {
-      visited.add(cursor);
-      const message = typeof stored[cursor] === "string"
-        ? JSON.parse(stored[cursor])
-        : stored[cursor];
-      pathLength++;
-      cursor = message.parent_id;
-    }
-    if (pathLength + 2 > maxMessages) {
+    // Cheap pre-check from the Content-Length header, before parsing a
+    // body that may be hundreds of KB of pasted text.
+    const declaredLength = Number(req.headers.get("content-length"));
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_CHAT_PAYLOAD_BYTES) {
+      const err = new Error(
+        `Request body is ${declaredLength.toLocaleString()} bytes, over the ${MAX_CHAT_PAYLOAD_BYTES.toLocaleString()}-byte limit.`
+      );
+      const diagnostic = buildDiagnostic({
+        stage: "validate-request",
+        endpoint: "/api/chat",
+        method: "POST",
+        status: 413,
+        requestId,
+        serverRequestId: requestId,
+        payloadBytes: declaredLength,
+        durationMs: Date.now() - startedAt,
+        error: err,
+      });
+      logDiagnostic(diagnostic, { level: "warn" });
       return NextResponse.json(
-        { error: "conversation_limit_reached" },
-        { status: 409 }
+        serverErrorBody({ requestId, stage: "validate-request", errorCode: "payload_too_large", error: err, status: 413 }),
+        { status: 413, headers }
       );
     }
-  }
+    let body;
+    try {
+      body = await req.json();
+    } catch (err) {
+      const diagnostic = buildDiagnostic({
+        stage: "parse-request",
+        endpoint: "/api/chat",
+        method: "POST",
+        status: 400,
+        requestId,
+        serverRequestId: requestId,
+        durationMs: Date.now() - startedAt,
+        error: err,
+      });
+      logDiagnostic(diagnostic, { level: "warn" });
+      return NextResponse.json(
+        serverErrorBody({ requestId, stage: "parse-request", errorCode: "invalid_json", error: err, status: 400 }),
+        { status: 400, headers }
+      );
+    }
+    const { messages = [], userMsgId: uid, botMsgId: bid, parentId, conversationId: cid, model, mode: reqMode } = body || {};
+    userMsgId = uid || null;
+    botMsgId = bid || null;
+    conversationId = cid || null;
+    mode = reqMode || null;
 
-  const { systemPrompt } = getModeConfig(mode);
+    // Sizes go into every diagnostic from here on: "how big was the thing
+    // you tried to send?" is the first question for a failed large paste.
+    // Buffer.byteLength over the re-stringified body is approximate for
+    // chunked requests (no Content-Length) but plenty for diagnosis.
+    try {
+      payloadBytes = Buffer.byteLength(JSON.stringify(body ?? {}));
+    } catch {
+      payloadBytes = declaredLength > 0 ? declaredLength : null;
+    }
+    messageChars = Array.isArray(messages)
+      ? messages.reduce((sum, m) => sum + (typeof m?.content === "string" ? m.content.length : 0), 0)
+      : null;
 
-  // The stored conversation decides how long the data is kept: random-mode
-  // conversations and archived conversations are never expired, everything
-  // else follows the normal cache expiry.
-  const conversation = await redis.hgetall(`conv:${conversationId}`);
-  const keepsForever =
-    modePersistsConversation(mode) ||
-    modePersistsConversation(conversation && conversation.mode) ||
-    isArchived(conversation);
+    // A malformed body used to crash below as a bare 500 ("messages.length
+    // of undefined" and friends). Name the missing piece instead.
+    const invalidReason = !Array.isArray(messages)
+      ? "`messages` must be an array."
+      : !conversationId || typeof conversationId !== "string"
+        ? "`conversationId` is required."
+        : !botMsgId || typeof botMsgId !== "string"
+          ? "`botMsgId` is required."
+          : messages.some((m) => !m || typeof m.content !== "string")
+            ? "every message needs a string `content`."
+            : null;
+    if (invalidReason) {
+      const err = new Error(`Invalid chat request: ${invalidReason}`);
+      const diagnostic = buildDiagnostic({
+        stage: "validate-request",
+        endpoint: "/api/chat",
+        method: "POST",
+        status: 400,
+        requestId,
+        serverRequestId: requestId,
+        conversationId,
+        botMsgId,
+        userMsgId,
+        payloadBytes,
+        messageChars,
+        durationMs: Date.now() - startedAt,
+        error: err,
+      });
+      logDiagnostic(diagnostic, { level: "warn" });
+      return NextResponse.json(
+        serverErrorBody({ requestId, stage: "validate-request", errorCode: "invalid_request", error: err, status: 400 }),
+        { status: 400, headers }
+      );
+    }
+    if (payloadBytes != null && payloadBytes > MAX_CHAT_PAYLOAD_BYTES) {
+      const err = new Error(
+        `Request body is about ${payloadBytes.toLocaleString()} bytes, over the ${MAX_CHAT_PAYLOAD_BYTES.toLocaleString()}-byte limit.`
+      );
+      const diagnostic = buildDiagnostic({
+        stage: "validate-request",
+        endpoint: "/api/chat",
+        method: "POST",
+        status: 413,
+        requestId,
+        serverRequestId: requestId,
+        conversationId,
+        botMsgId,
+        userMsgId,
+        payloadBytes,
+        messageChars,
+        durationMs: Date.now() - startedAt,
+        error: err,
+      });
+      logDiagnostic(diagnostic, { level: "warn" });
+      return NextResponse.json(
+        serverErrorBody({ requestId, stage: "validate-request", errorCode: "payload_too_large", error: err, status: 413 }),
+        { status: 413, headers }
+      );
+    }
 
-  const pipeline = redis.pipeline();
+    const userMsg = messages.length > 0 ? messages[messages.length - 1] : null;
+    const msgKey = `msgs:${conversationId}`;
 
-  // Save User Message
-  if (userMsg && userMsg.role === "user" && userMsgId) {
-    const userPayload = {
-      id: userMsgId, conversation_id: conversationId, parent_id: parentId,
-      role: "user", content: userMsg.content, created_at: Date.now()
+    // The model the user has saved in Redis is the current one — it can change
+    // while a tab is open (or on another device), so the request's own `model`
+    // is only a fallback. The reply is generated with this model, and the model
+    // is stored on the bot message itself so every message keeps the model that
+    // produced it even after the setting changes again.
+    let rawSettings = null;
+    try {
+      rawSettings = await redis.get(SETTINGS_KEY);
+    } catch {
+      // A settings read failure falls back to the request's model below.
+    }
+    const resolvedModel = resolveRequestModel(rawSettings, model);
+
+    // The computer-only write gate for random mode is currently disabled:
+    // allowsRandomMode() accepts every device (its original User-Agent + header
+    // check is commented out in lib/desktopGate.js, kept for later). This check
+    // is kept here so the gate can be restored by uncommenting that code.
+    // Reading random conversations is not gated anywhere.
+    if (modeWriteRequiresComputer(mode) && !allowsRandomMode(req)) {
+      const diagnostic = buildDiagnostic({
+        stage: "authorize",
+        endpoint: "/api/chat",
+        method: "POST",
+        status: 403,
+        requestId,
+        serverRequestId: requestId,
+        conversationId,
+        botMsgId,
+        userMsgId,
+        model: resolvedModel,
+        mode,
+        durationMs: Date.now() - startedAt,
+        error: new Error("random_mode_desktop_only"),
+      });
+      logDiagnostic(diagnostic, { level: "warn" });
+      return NextResponse.json(
+        serverErrorBody({
+          requestId,
+          stage: "authorize",
+          errorCode: "random_mode_desktop_only",
+          status: 403,
+          error: "Random mode writes require a computer device.",
+        }),
+        { status: 403, headers }
+      );
+    }
+
+    // Enforce the short-conversation cap on the server as well as in the UI.
+    // Count the ancestry before accepting another complete user/assistant turn.
+    const maxMessages = getModeMaxMessages(mode);
+    if (userMsgId && Number.isFinite(maxMessages)) {
+      const stored = await redis.hgetall(msgKey);
+      let cursor = parentId;
+      let pathLength = 0;
+      const visited = new Set();
+      while (cursor && stored[cursor] && !visited.has(cursor)) {
+        visited.add(cursor);
+        const message = typeof stored[cursor] === "string"
+          ? JSON.parse(stored[cursor])
+          : stored[cursor];
+        pathLength++;
+        cursor = message.parent_id;
+      }
+      if (pathLength + 2 > maxMessages) {
+        const diagnostic = buildDiagnostic({
+          stage: "validate-conversation",
+          endpoint: "/api/chat",
+          method: "POST",
+          status: 409,
+          requestId,
+          serverRequestId: requestId,
+          conversationId,
+          botMsgId,
+          userMsgId,
+          model: resolvedModel,
+          mode,
+          durationMs: Date.now() - startedAt,
+          error: new Error("conversation_limit_reached"),
+        });
+        logDiagnostic(diagnostic, { level: "warn" });
+        return NextResponse.json(
+          serverErrorBody({
+            requestId,
+            stage: "validate-conversation",
+            errorCode: "conversation_limit_reached",
+            status: 409,
+            error: "This conversation reached its message limit. Start a new chat.",
+          }),
+          { status: 409, headers }
+        );
+      }
+    }
+
+    const { systemPrompt } = getModeConfig(mode);
+
+    // The stored conversation decides how long the data is kept: random-mode
+    // conversations and archived conversations are never expired, everything
+    // else follows the normal cache expiry.
+    const conversation = await redis.hgetall(`conv:${conversationId}`);
+    const keepsForever =
+      modePersistsConversation(mode) ||
+      modePersistsConversation(conversation && conversation.mode) ||
+      isArchived(conversation);
+
+    const pipeline = redis.pipeline();
+
+    // Save User Message
+    if (userMsg && userMsg.role === "user" && userMsgId) {
+      const userPayload = {
+        id: userMsgId, conversation_id: conversationId, parent_id: parentId,
+        role: "user", content: userMsg.content, created_at: Date.now()
+      };
+      pipeline.hset(msgKey, userMsgId, JSON.stringify(userPayload));
+    }
+
+    // Create Bot Message placeholder. `model` records which model produced this
+    // reply, so the message keeps its own model label even after the user
+    // switches to a different model later.
+    const botPayload = {
+      id: botMsgId, conversation_id: conversationId, parent_id: userMsgId || parentId,
+      role: "assistant", content: "", model: resolvedModel, created_at: Date.now() + 1
     };
-    pipeline.hset(msgKey, userMsgId, JSON.stringify(userPayload));
-  }
+    pipeline.hset(msgKey, botMsgId, JSON.stringify(botPayload));
 
-  // Create Bot Message placeholder. `model` records which model produced this
-  // reply, so the message keeps its own model label even after the user
-  // switches to a different model later.
-  const botPayload = {
-    id: botMsgId, conversation_id: conversationId, parent_id: userMsgId || parentId,
-    role: "assistant", content: "", model: resolvedModel, created_at: Date.now() + 1
-  };
-  pipeline.hset(msgKey, botMsgId, JSON.stringify(botPayload));
+    // Random-mode conversations are kept in Redis forever: no TTL on the messages,
+    // the conversation hash, or the shared conversation index (PERSIST also
+    // clears a TTL set earlier). Archived conversations are kept too — the
+    // archive is meant to outlive the cache window. Every other mode keeps the
+    // normal cache expiry.
+    if (keepsForever) {
+      pipeline.persist(msgKey);
+      pipeline.persist(`conv:${conversationId}`);
+      pipeline.persist('conversations:index');
+    } else {
+      const ttl = getConversationTtlSeconds();
+      pipeline.expire(msgKey, ttl);
+      pipeline.expire(`conv:${conversationId}`, ttl);
+      // Extend the shared index expiration for cache-like modes. (The index is
+      // kept forever once any random-mode conversation is stored in it; stale IDs
+      // from expired conversations are pruned by GET /api/conversations.)
+      pipeline.expire('conversations:index', ttl);
+    }
 
-  // Random-mode conversations are kept in Redis forever: no TTL on the messages,
-  // the conversation hash, or the shared conversation index (PERSIST also
-  // clears a TTL set earlier). Archived conversations are kept too — the
-  // archive is meant to outlive the cache window. Every other mode keeps the
-  // normal cache expiry.
-  if (keepsForever) {
-    pipeline.persist(msgKey);
-    pipeline.persist(`conv:${conversationId}`);
-    pipeline.persist('conversations:index');
-  } else {
-    const ttl = getConversationTtlSeconds();
-    pipeline.expire(msgKey, ttl);
-    pipeline.expire(`conv:${conversationId}`, ttl);
-    // Extend the shared index expiration for cache-like modes. (The index is
-    // kept forever once any random-mode conversation is stored in it; stale IDs
-    // from expired conversations are pruned by GET /api/conversations.)
-    pipeline.expire('conversations:index', ttl);
-  }
+    // Remember when the conversation was last used: the automatic one-day
+    // archive rule looks at this timestamp. Only an existing conversation is
+    // touched, so a stale client cannot leave an empty hash behind.
+    if (conversation && conversation.id) {
+      pipeline.hset(`conv:${conversationId}`, 'updated_at', Date.now());
+    }
 
-  // Remember when the conversation was last used: the automatic one-day
-  // archive rule looks at this timestamp. Only an existing conversation is
-  // touched, so a stale client cannot leave an empty hash behind.
-  if (conversation && conversation.id) {
-    pipeline.hset(`conv:${conversationId}`, 'updated_at', Date.now());
-  }
+    await pipeline.exec();
 
-  await pipeline.exec();
+    // Background processing. A failure here happens AFTER this POST has
+    // already returned success, so it can only reach the user through the
+    // stream: publish the plain error text (copyable via the message itself)
+    // AND a structured diagnostic object (rendered as the copyable panel),
+    // and store the diagnostic on the saved bot message so it survives a
+    // reload.
+    //
+    // `after()` (not process.nextTick) schedules this: on Vercel, work
+    // started with nextTick after the response is sent can be frozen
+    // mid-generation when the function instance is suspended, which looks
+    // exactly like a stream that hangs or 500s "even though everything is
+    // correct". after() tells the platform to keep the invocation alive
+    // until the callback settles.
+    const runGeneration = async () => {
+      const channel = `msg:${botMsgId}:channel`;
+      logDiagnostic(
+        buildDiagnostic({
+          stage: "llm",
+          endpoint: "/api/chat",
+          method: "POST",
+          requestId,
+          serverRequestId: requestId,
+          conversationId,
+          botMsgId,
+          userMsgId,
+          model: resolvedModel,
+          mode,
+          payloadBytes,
+          messageChars,
+          durationMs: Date.now() - startedAt,
+          error: new Error("LLM generation started"),
+        }),
+        { level: "info" }
+      );
+      try {
+        let finalContent = "";
 
-  // Background processing
-  process.nextTick(async () => {
-    let finalContent = "";
+        // Enforce the mode's memory server-side too, so capped modes stay capped
+        // even if a client sends the full history: short conversation mode only
+        // forwards its last few messages. The messages are still saved above
+        // exactly as before — this only limits LLM context.
+        const memory = getModeMemory(mode);
+        const contextMessages =
+          memory === Infinity ? messages : messages.slice(-(memory + 1));
 
-    // Enforce the mode's memory server-side too, so capped modes stay capped
-    // even if a client sends the full history: short conversation mode only
-    // forwards its last few messages. The messages are still saved above
-    // exactly as before — this only limits LLM context.
-    const memory = getModeMemory(mode);
-    const contextMessages =
-      memory === Infinity ? messages : messages.slice(-(memory + 1));
+        // Prepend the mode's system prompt (from env) when configured. Random mode
+        // resolves to no system prompt at all, so the model sees only the
+        // conversation itself.
+        const llmMessages =
+          systemPrompt && systemPrompt.length > 0
+            ? [{ role: "system", content: systemPrompt }, ...contextMessages]
+            : contextMessages;
 
-    // Prepend the mode's system prompt (from env) when configured. Random mode
-    // resolves to no system prompt at all, so the model sees only the
-    // conversation itself.
-    const llmMessages =
-      systemPrompt && systemPrompt.length > 0
-        ? [{ role: "system", content: systemPrompt }, ...contextMessages]
-        : contextMessages;
+        await callLLM({
+          model: resolvedModel,
+          messages: llmMessages,
+          onChunk: async (chunk) => {
+            finalContent += chunk;
+            await redis.publish(channel, JSON.stringify(chunk));
+          },
+          onDone: async () => {
+            botPayload.content = finalContent;
+            delete botPayload.diagnostic;
+            await redis.hset(msgKey, botMsgId, JSON.stringify(botPayload));
+            // Replay record for a stream client that subscribes after this
+            // [DONE] publish (fast replies / fast errors race the client's
+            // stream-open). Written BEFORE [DONE] so /api/chatstream can
+            // always tell "finished with this content" from "still running".
+            await redis.set(
+              `msgdone:${botMsgId}`,
+              JSON.stringify({ content: finalContent, diagnostic: null }),
+              "EX",
+              DONE_REPLAY_TTL_SECONDS
+            );
+            await redis.publish(channel, "[DONE]");
+          },
+          onError: async (err) => {
+            const diagnostic = buildDiagnostic({
+              stage: "llm",
+              endpoint: "/api/chat",
+              method: "POST",
+              status: typeof err?.status === "number" ? err.status : null,
+              requestId,
+              serverRequestId: requestId,
+              conversationId,
+              botMsgId,
+              userMsgId,
+              model: resolvedModel,
+              mode,
+              payloadBytes,
+              messageChars,
+              durationMs: Date.now() - startedAt,
+              error: err,
+            });
+            logDiagnostic(diagnostic);
+            const errorMsg =
+              `\n\n⚠️ **Generation failed.**\n\n${truncate(err?.message || "Unknown error")}` +
+              `\n\nDiagnostic requestId: ${requestId} (search the server logs for it).`;
+            try {
+              botPayload.content = finalContent + errorMsg;
+              botPayload.diagnostic = diagnostic;
+              await redis.hset(msgKey, botMsgId, JSON.stringify(botPayload));
+              // Same replay record as onDone, written before publishing so
+              // a late subscriber gets the error text + diagnostic instead
+              // of hanging on a stream whose [DONE] already went out.
+              await redis.set(
+                `msgdone:${botMsgId}`,
+                JSON.stringify({ content: finalContent + errorMsg, diagnostic }),
+                "EX",
+                DONE_REPLAY_TTL_SECONDS
+              );
+              await redis.publish(channel, JSON.stringify(errorMsg));
+              await redis.publish(channel, JSON.stringify({ __diagnostic: diagnostic }));
+              await redis.publish(channel, "[DONE]");
+            } catch (publishErr) {
+              // Redis itself is failing: there is nobody to publish to, but
+              // the log line above still carries the requestId.
+              console.error(
+                `[chat-diagnostic] failed to publish LLM error for ${requestId}: ${publishErr?.message || publishErr}`
+              );
+            }
+          },
+        });
+      } catch (err) {
+        // callLLM routes its own failures to onError; anything reaching here
+        // failed outside that (e.g. publishing a chunk). Log it under the
+        // same requestId instead of crashing as an unhandled rejection.
+        logDiagnostic(
+          buildDiagnostic({
+            stage: "llm",
+            endpoint: "/api/chat",
+            method: "POST",
+            status: typeof err?.status === "number" ? err.status : null,
+            requestId,
+            serverRequestId: requestId,
+            conversationId,
+            botMsgId,
+            userMsgId,
+            model: resolvedModel,
+            mode,
+            payloadBytes,
+            messageChars,
+            durationMs: Date.now() - startedAt,
+            error: err,
+          })
+        );
+      }
+    };
 
-    await callLLM({
-      model: resolvedModel,
-      messages: llmMessages,
-      onChunk: async (chunk) => {
-        finalContent += chunk;
-        await redis.publish(`msg:${botMsgId}:channel`, JSON.stringify(chunk));
-      },
-      onDone: async () => {
-        botPayload.content = finalContent;
-        await redis.hset(msgKey, botMsgId, JSON.stringify(botPayload));
-        await redis.publish(`msg:${botMsgId}:channel`, "[DONE]");
-      },
-      onError: async (err) => {
-        const errorMsg = `\n\n[Error: ${err.message}]`;
-        botPayload.content = finalContent + errorMsg;
-        await redis.hset(msgKey, botMsgId, JSON.stringify(botPayload));
-        await redis.publish(`msg:${botMsgId}:channel`, JSON.stringify(errorMsg));
-        await redis.publish(`msg:${botMsgId}:channel`, "[DONE]");
-      },
+    try {
+      after(runGeneration);
+    } catch {
+      // after() must be called inside the request lifecycle; if a runtime
+      // rejects it, fall back to the old scheduling rather than dropping
+      // the generation entirely.
+      process.nextTick(runGeneration);
+    }
+
+    // Tell the client which model this reply was started with: it may differ
+    // from what the tab had in memory if the model changed in Redis meanwhile.
+    return NextResponse.json(
+      { success: true, model: resolvedModel, requestId, botMsgId, conversationId },
+      { headers }
+    );
+  } catch (err) {
+    // Redis down, JSON parse of a stored message, pipeline failure… — this
+    // used to surface as a bare "Server returned status 500" with the real
+    // reason only in an unhandled server stack trace. Now the client gets
+    // the detail and both sides share the requestId.
+    const diagnostic = buildDiagnostic({
+      stage: "post-chat",
+      endpoint: "/api/chat",
+      method: "POST",
+      status: 500,
+      requestId,
+      serverRequestId: requestId,
+      conversationId,
+      botMsgId,
+      userMsgId,
+      mode,
+      payloadBytes,
+      messageChars,
+      durationMs: Date.now() - startedAt,
+      error: err,
     });
-  });
-
-  // Tell the client which model this reply was started with: it may differ
-  // from what the tab had in memory if the model changed in Redis meanwhile.
-  return NextResponse.json({ success: true, model: resolvedModel });
+    logDiagnostic(diagnostic);
+    return NextResponse.json(
+      serverErrorBody({ requestId, stage: "post-chat", error: err, status: 500 }),
+      { status: 500, headers }
+    );
+  }
 }
