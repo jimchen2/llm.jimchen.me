@@ -1028,7 +1028,16 @@ export default function App({ routeMode = "default" }) {
       // the small JSON body is read.
       const chatResultPromise = response.json().catch(() => null);
 
-      const source = new EventSource(`/api/chatstream?id=${botMsgId}&dbToken=${encodeURIComponent(settings.dbToken)}`);
+      const streamRes = await fetch(`/api/chatstream?id=${encodeURIComponent(botMsgId)}`, {
+        headers: {
+          "x-db-token": settings.dbToken,
+          Accept: "text/event-stream",
+        },
+      });
+
+      if (!streamRes.ok || !streamRes.body) {
+        throw new Error(`Stream returned status ${streamRes.status}`);
+      }
 
       chatResultPromise.then((chatResult) => {
         const replyModel = chatResult?.model;
@@ -1040,18 +1049,35 @@ export default function App({ routeMode = "default" }) {
       // Keep the text with its stream so switching away and back between
       // chunks doesn't lose the prefix of an in-progress reply.
       let streamedText = "";
-      source.onmessage = (e) => {
-        streamedText += JSON.parse(e.data);
-        const content = streamedText;
-        setMessages((prev) => updateReplyContent(prev, botMsgId, () => content));
-      };
+      const reader = streamRes.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
 
-      source.onerror = () => {
-        source.close();
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const events = buffer.split("\n\n");
+          buffer = events.pop() || "";
+
+          for (const event of events) {
+            const dataLines = event
+              .split("\n")
+              .filter((line) => line.startsWith("data:"))
+              .map((line) => line.slice(5).trimStart());
+            if (dataLines.length === 0) continue;
+            const raw = dataLines.join("\n");
+            streamedText += JSON.parse(raw);
+            const content = streamedText;
+            setMessages((prev) => updateReplyContent(prev, botMsgId, () => content));
+          }
+        }
+      } catch {
         setMessages((prev) => updateReplyContent(prev, botMsgId, (content) =>
           content || streamedText || "⚠️ **Network Error:** Connection lost to the stream."
         ));
-      };
+      }
     } catch (error) {
       setMessages((prev) => updateReplyContent(prev, botMsgId, () =>
         `⚠️ **Network Error:** Failed to send message.\n\n\`${error.message}\``
