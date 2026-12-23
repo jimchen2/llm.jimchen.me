@@ -12,7 +12,11 @@ import {
 import { allowsRandomMode } from "@/lib/desktopGate";
 import { getConversationTtlSeconds, isArchived } from "@/lib/archive";
 import { relieveRedis, restoreConversation } from "@/lib/coldStorage";
-import { SETTINGS_KEY, resolveRequestModel } from "@/lib/settings";
+import {
+  SETTINGS_KEY,
+  resolveRequestModel,
+  resolveStoredThinkingLevel,
+} from "@/lib/settings";
 import {
   buildDiagnostic,
   isRedisOomError,
@@ -189,6 +193,7 @@ export async function POST(req) {
       // A settings read failure falls back to the request's model below.
     }
     const resolvedModel = resolveRequestModel(rawSettings, model);
+    const thinkingLevel = resolveStoredThinkingLevel(rawSettings);
 
     // The computer-only write gate for random mode is currently disabled:
     // allowsRandomMode() accepts every device (its original User-Agent + header
@@ -451,6 +456,7 @@ export async function POST(req) {
 
         await callLLM({
           model: resolvedModel,
+          thinkingLevel,
           messages: llmMessages,
           onChunk: async (chunk) => {
             finalContent += chunk;
