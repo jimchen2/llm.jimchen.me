@@ -43,6 +43,41 @@ html, body {
   opacity: 0.7;
 }
 
+/* Copyable diagnostic panel under a failed send (see lib/diagnostics.js and
+   MessageNode). Monospace report, wraps instead of overflowing the bubble,
+   and readable in every theme without depending on theme colours. */
+.message-diagnostic {
+  margin-top: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  border-radius: 0.5rem;
+  background: rgba(0, 0, 0, 0.04);
+  font-size: 0.85rem;
+}
+.message-diagnostic-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.message-diagnostic-title { font-weight: 600; }
+.message-diagnostic-hint { margin: 0.45rem 0 0; opacity: 0.85; }
+.message-diagnostic-summary { cursor: pointer; margin-top: 0.5rem; font-weight: 600; }
+.message-diagnostic-report {
+  margin: 0.5rem 0 0;
+  padding: 0.6rem;
+  border-radius: 0.35rem;
+  background: rgba(0, 0, 0, 0.07);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 18rem;
+  overflow-y: auto;
+}
+
 .markdown-body p, 
 .markdown-body ul, 
 .markdown-body ol, 

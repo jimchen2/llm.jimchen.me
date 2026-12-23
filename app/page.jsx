@@ -7,7 +7,17 @@ import Sidebar from "../components/Sidebar";
 import SettingsPanel from "../components/SettingsPanel";
 import MessageNode from "../components/MessageNode";
 import ChatAvatar from "../components/ChatAvatar";
-import { updateReplyContent, updateReplyModel } from "../lib/replyContent";
+import { updateReplyContent, updateReplyModel, attachReplyDiagnostic } from "../lib/replyContent";
+import {
+  buildDiagnostic,
+  createRequestId,
+  diagnosticError,
+  formatDiagnosticReport,
+  readErrorBody,
+  summarizeDiagnostic,
+  timedFetch,
+  truncate,
+} from "../lib/diagnostics";
 import { buildBranchMessages, getBranchMode } from "../lib/branching";
 import {
   getModeChatPath,
@@ -948,6 +958,19 @@ export default function App({ routeMode = "default" }) {
     const parentId = currentId;
     const userMsgId = generateId();
     const botMsgId = generateId();
+    // One id for the whole send attempt: sent as x-request-id to every stage
+    // and echoed back by the server, so the diagnostic panel on the failed
+    // bubble and the server log lines share it (see lib/diagnostics.js).
+    const requestId = createRequestId("chat");
+    const sendStartedAt = Date.now();
+    const diagContext = {
+      requestId,
+      conversationId: convId,
+      botMsgId,
+      userMsgId,
+      model: settings.model || null,
+      mode: conversationMode,
+    };
 
     // Add the new turn with a functional update so a message sent in the same
     // tick as another update (a streamed chunk, a deletion) is never dropped —
@@ -984,41 +1007,118 @@ export default function App({ routeMode = "default" }) {
     // Random mode sends no system prompt at all — the server drops it there.
     const path = getModeMessages(conversationMode, newMsgs, userMsgId);
 
+    // Measure the exact body we are about to POST. The whole history goes
+    // in it, so pasting one huge post (tens of thousands of characters)
+    // into a long conversation can exceed the platform's ~4.5 MB request
+    // limit — which used to fail as an unexplained "Failed to send
+    // message". Now oversize bodies fail locally, in the bubble, with the
+    // numbers included, and every diagnostic carries the sizes.
+    const chatBody = JSON.stringify({
+      messages: path,
+      userMsgId,
+      botMsgId,
+      parentId,
+      conversationId: convId,
+      model: settings.model,
+      mode: conversationMode,
+    });
+    const payloadBytes = new TextEncoder().encode(chatBody).length;
+    const messageChars = path.reduce(
+      (sum, m) => sum + (typeof m?.content === "string" ? m.content.length : 0),
+      0
+    );
+    diagContext.payloadBytes = payloadBytes;
+    diagContext.messageChars = messageChars;
+    const MAX_PAYLOAD_BYTES = 4000000;
+
     try {
+      if (payloadBytes > MAX_PAYLOAD_BYTES) {
+        throw diagnosticError(buildDiagnostic({
+          stage: "validate-payload",
+          endpoint: "/api/chat",
+          method: "POST",
+          status: 413,
+          payloadBytes,
+          messageChars,
+          durationMs: 0,
+          ...diagContext,
+          error: new Error(
+            `Message too large to send: the request would be ${(payloadBytes / 1024).toFixed(0)} KB (limit ~${(MAX_PAYLOAD_BYTES / 1024).toFixed(0)} KB). The full conversation history is re-sent with every message — split the pasted text across several messages or start a new chat.`
+          ),
+        }));
+      }
+      // Every stage below is timed and, on failure, readErrorBody() captures
+      // the server's error body BEFORE throwing a DiagnosticError carrying
+      // stage + status + requestId. That replaces the old opaque
+      // "Server returned status 500" / "Stream returned status 500" lines,
+      // which discarded everything needed to debug the failure.
       if (isNewConv) {
-        await fetch("/api/conversations", {
+        const stageStartedAt = Date.now();
+        const convRes = await timedFetch("/api/conversations", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             "x-db-token": settings.dbToken,
+            "x-request-id": requestId,
             // Unlock header kept from the computer-only gate; the server-side
             // check is currently disabled (see lib/desktopGate.js).
             ...randomModeHeaders(conversationMode, isComputer),
           },
           body: JSON.stringify({ id: convId, title, mode: conversationMode }),
+        }, {
+          timeoutMs: 30000,
+          diagnostic: { stage: "create-conversation", endpoint: "/api/conversations", method: "POST", ...diagContext },
         });
+        if (!convRes.ok) {
+          const serverDetail = await readErrorBody(convRes);
+          throw diagnosticError(buildDiagnostic({
+            stage: "create-conversation",
+            endpoint: "/api/conversations",
+            method: "POST",
+            status: convRes.status,
+            statusText: convRes.statusText,
+            serverDetail,
+            serverRequestId: serverDetail?.requestId || convRes.headers.get("x-request-id"),
+            durationMs: Date.now() - stageStartedAt,
+            ...diagContext,
+            error: new Error(`Server returned status ${convRes.status}`),
+          }));
+        }
       }
 
-      const response = await fetch("/api/chat", {
+      const postStartedAt = Date.now();
+      const response = await timedFetch("/api/chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "x-db-token": settings.dbToken,
+          "x-request-id": requestId,
           ...randomModeHeaders(conversationMode, isComputer),
         },
-        body: JSON.stringify({
-          messages: path,
-          userMsgId,
-          botMsgId,
-          parentId,
-          conversationId: convId,
-          model: settings.model,
-          mode: conversationMode,
-        }),
+        body: chatBody,
+      }, {
+        // /api/chat returns as soon as the messages are saved; generation
+        // continues in the background and arrives over the stream. Large
+        // pastes get longer to upload (30s is plenty for small messages,
+        // tight for 1 MB+ on a slow connection).
+        timeoutMs: payloadBytes > 500000 ? 90000 : 30000,
+        diagnostic: { stage: "post-chat", endpoint: "/api/chat", method: "POST", ...diagContext },
       });
 
       if (!response.ok) {
-        throw new Error(`Server returned status ${response.status}`);
+        const serverDetail = await readErrorBody(response);
+        throw diagnosticError(buildDiagnostic({
+          stage: serverDetail?.parsed?.stage || "post-chat",
+          endpoint: "/api/chat",
+          method: "POST",
+          status: response.status,
+          statusText: response.statusText,
+          serverDetail,
+          serverRequestId: serverDetail?.requestId || response.headers.get("x-request-id"),
+          durationMs: Date.now() - postStartedAt,
+          ...diagContext,
+          error: new Error(`Server returned status ${response.status}`),
+        }));
       }
 
       // The reply was generated with the model currently saved in Redis (the
@@ -1028,15 +1128,36 @@ export default function App({ routeMode = "default" }) {
       // the small JSON body is read.
       const chatResultPromise = response.json().catch(() => null);
 
-      const streamRes = await fetch(`/api/chatstream?id=${encodeURIComponent(botMsgId)}`, {
+      const openStartedAt = Date.now();
+      const streamRes = await timedFetch(`/api/chatstream?id=${encodeURIComponent(botMsgId)}`, {
         headers: {
           "x-db-token": settings.dbToken,
           Accept: "text/event-stream",
+          "x-request-id": requestId,
         },
+      }, {
+        timeoutMs: 30000,
+        diagnostic: { stage: "open-stream", endpoint: "/api/chatstream", method: "GET", ...diagContext },
       });
 
       if (!streamRes.ok || !streamRes.body) {
-        throw new Error(`Stream returned status ${streamRes.status}`);
+        const serverDetail = streamRes.ok ? null : await readErrorBody(streamRes);
+        throw diagnosticError(buildDiagnostic({
+          stage: serverDetail?.parsed?.stage || "open-stream",
+          endpoint: "/api/chatstream",
+          method: "GET",
+          status: streamRes.status,
+          statusText: streamRes.statusText,
+          serverDetail,
+          serverRequestId: serverDetail?.requestId || streamRes.headers.get("x-request-id"),
+          durationMs: Date.now() - openStartedAt,
+          ...diagContext,
+          error: new Error(
+            streamRes.body
+              ? `Stream returned status ${streamRes.status}`
+              : `Stream returned status ${streamRes.status} with no response body`
+          ),
+        }));
       }
 
       chatResultPromise.then((chatResult) => {
@@ -1052,35 +1173,167 @@ export default function App({ routeMode = "default" }) {
       const reader = streamRes.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
+      let chunksReceived = 0;
+      let bytesReceived = 0;
+      let serverDiagnostic = null;
+      const streamStartedAt = Date.now();
+      let lastDataAt = streamStartedAt;
+      // The server heartbeats every 15s, so heartbeat bytes alone must not
+      // reset this: it bounds the gap between actual reply chunks (and the
+      // first chunk). 180s matches the LLM timeout in lib/llm.js; past it the
+      // stream is almost certainly wedged (e.g. the finishing [DONE] was
+      // published before this client subscribed) rather than merely slow.
+      const DATA_IDLE_TIMEOUT_MS = 180000;
+
+      const readNext = async () => {
+        const remaining = Math.max(1, DATA_IDLE_TIMEOUT_MS - (Date.now() - lastDataAt));
+        let timer = null;
+        const timeoutPromise = new Promise((_, reject) => {
+          timer = setTimeout(() => {
+            reject(Object.assign(
+              new Error(`No stream data for ${Math.round(DATA_IDLE_TIMEOUT_MS / 1000)}s (last chunk ${chunksReceived}, ${streamedText.length} chars received).`),
+              { name: "AbortError" }
+            ));
+          }, remaining);
+        });
+        try {
+          return await Promise.race([reader.read(), timeoutPromise]);
+        } finally {
+          clearTimeout(timer);
+        }
+      };
 
       try {
         while (true) {
-          const { done, value } = await reader.read();
+          const { done, value } = await readNext();
           if (done) break;
+          bytesReceived += value?.byteLength || 0;
           buffer += decoder.decode(value, { stream: true });
           const events = buffer.split("\n\n");
           buffer = events.pop() || "";
 
           for (const event of events) {
-            const dataLines = event
-              .split("\n")
+            const lines = event.split("\n");
+            const dataLines = lines
               .filter((line) => line.startsWith("data:"))
               .map((line) => line.slice(5).trimStart());
+            // Comment frames (: ready / : ping) and nameless keepalives land here.
             if (dataLines.length === 0) continue;
             const raw = dataLines.join("\n");
-            streamedText += JSON.parse(raw);
+            let parsed;
+            try {
+              parsed = JSON.parse(raw);
+            } catch (parseErr) {
+              throw diagnosticError(buildDiagnostic({
+                stage: "read-stream",
+                endpoint: "/api/chatstream",
+                method: "GET",
+                status: streamRes.status,
+                durationMs: Date.now() - streamStartedAt,
+                chunksReceived,
+                bytesReceived,
+                ...diagContext,
+                error: parseErr,
+                extra: { rawChunk: truncate(raw, 500), streamedChars: streamedText.length },
+              }));
+            }
+            if (parsed && typeof parsed === "object" && parsed.__diagnostic) {
+              // Structured failure from the server (LLM error, subscribe
+              // failure, stream timeout): keep partial text, attach panel.
+              serverDiagnostic = buildDiagnostic({
+                error: diagnosticError(parsed.__diagnostic),
+                chunksReceived,
+                bytesReceived,
+                durationMs: Date.now() - streamStartedAt,
+                ...diagContext,
+              });
+              continue;
+            }
+            if (parsed && typeof parsed === "object") {
+              throw diagnosticError(buildDiagnostic({
+                stage: "read-stream",
+                endpoint: "/api/chatstream",
+                method: "GET",
+                status: streamRes.status,
+                durationMs: Date.now() - streamStartedAt,
+                chunksReceived,
+                bytesReceived,
+                ...diagContext,
+                error: new Error("Unexpected non-text stream chunk."),
+                extra: { rawChunk: truncate(raw, 500), streamedChars: streamedText.length },
+              }));
+            }
+            streamedText += typeof parsed === "string" ? parsed : String(parsed ?? "");
+            chunksReceived += 1;
+            lastDataAt = Date.now();
             const content = streamedText;
             setMessages((prev) => updateReplyContent(prev, botMsgId, () => content));
           }
         }
-      } catch {
-        setMessages((prev) => updateReplyContent(prev, botMsgId, (content) =>
-          content || streamedText || "⚠️ **Network Error:** Connection lost to the stream."
+
+        if (serverDiagnostic) {
+          console.error(
+            `[chat-diagnostic] ${serverDiagnostic.requestId}\n${serverDiagnostic.report || formatDiagnosticReport(serverDiagnostic)}`
+          );
+          const summary = summarizeDiagnostic(serverDiagnostic);
+          setMessages((prev) => attachReplyDiagnostic(
+            updateReplyContent(prev, botMsgId, (content) =>
+              content || streamedText || `⚠️ **Failed to send message.**\n\n${summary}`
+            ),
+            botMsgId,
+            serverDiagnostic
+          ));
+        }
+      } catch (error) {
+        try { await reader.cancel(); } catch { /* already closed */ }
+        const diagnostic = buildDiagnostic({
+          error,
+          stage: "read-stream",
+          endpoint: "/api/chatstream",
+          method: "GET",
+          status: streamRes.status,
+          durationMs: Date.now() - streamStartedAt,
+          chunksReceived,
+          bytesReceived,
+          ...diagContext,
+          extra: {
+            streamedChars: streamedText.length,
+            ...(error?.diagnostic?.extra || {}),
+          },
+        });
+        console.error(
+          `[chat-diagnostic] ${diagnostic.requestId}\n${diagnostic.report || formatDiagnosticReport(diagnostic)}`
+        );
+        const summary = summarizeDiagnostic(diagnostic);
+        setMessages((prev) => attachReplyDiagnostic(
+          updateReplyContent(prev, botMsgId, (content) =>
+            content || streamedText || `⚠️ **Failed to send message.**\n\n${summary}`
+          ),
+          botMsgId,
+          diagnostic
         ));
       }
     } catch (error) {
-      setMessages((prev) => updateReplyContent(prev, botMsgId, () =>
-        `⚠️ **Network Error:** Failed to send message.\n\n\`${error.message}\``
+      const diagnostic = buildDiagnostic({
+        error,
+        stage: error?.diagnostic?.stage || "send",
+        endpoint: error?.diagnostic?.endpoint || "",
+        method: error?.diagnostic?.method || "",
+        durationMs: Date.now() - sendStartedAt,
+        ...diagContext,
+      });
+      console.error(
+        `[chat-diagnostic] ${diagnostic.requestId}\n${diagnostic.report || formatDiagnosticReport(diagnostic)}`
+      );
+      const summary = summarizeDiagnostic(diagnostic);
+      setMessages((prev) => attachReplyDiagnostic(
+        updateReplyContent(prev, botMsgId, (content) =>
+          content
+            ? `${content}\n\n⚠️ **Failed to send message.**\n\n${summary}`
+            : `⚠️ **Failed to send message.**\n\n${summary}`
+        ),
+        botMsgId,
+        diagnostic
       ));
     }
   };

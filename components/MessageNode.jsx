@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Card, Button, ButtonGroup } from 'react-bootstrap';
 import { renderMessageMarkdown } from '../lib/messageMarkdown';
+import { formatDiagnosticReport } from '../lib/diagnostics';
 import MessageMenu from './MessageMenu';
 import useActiveTheme from '../lib/useActiveTheme';
 import { isComputerDevice } from '../lib/desktopGate';
@@ -78,6 +79,8 @@ export default function MessageNode({
   const lastPointerType = useRef('mouse');
   const [menu, setMenu] = useState(null); // { x, y } of the pointer
   const [toast, setToast] = useState('');
+  const [diagnosticCopied, setDiagnosticCopied] = useState(false);
+  const diagnosticTimer = useRef(null);
   const toastTimer = useRef(null);
   // The tap that closes the menu must not immediately open it again on the
   // message underneath.
@@ -87,7 +90,10 @@ export default function MessageNode({
     setIsComputer(isComputerDevice());
   }, []);
 
-  useEffect(() => () => clearTimeout(toastTimer.current), []);
+  useEffect(() => () => {
+    clearTimeout(toastTimer.current);
+    clearTimeout(diagnosticTimer.current);
+  }, []);
 
   const hasTextSelection = () => {
     const selection = typeof window !== 'undefined' ? window.getSelection() : null;
@@ -132,6 +138,31 @@ export default function MessageNode({
   const copyMessage = () => {
     handleCopy(msg.content);
     showToast('Copied');
+  };
+
+  // Structured failure report (stage, status, server detail, requestId…).
+  // Present only on messages whose send/generation failed; the server also
+  // stores it on LLM-failed replies, so the panel survives a reload.
+  const diagnostic = msg.role !== 'user' && msg.diagnostic && typeof msg.diagnostic === 'object'
+    ? msg.diagnostic
+    : null;
+  const diagnosticReport = diagnostic
+    ? (diagnostic.report || formatDiagnosticReport(diagnostic))
+    : '';
+
+  const copyDiagnostic = async () => {
+    if (!diagnosticReport) return;
+    try {
+      await navigator.clipboard.writeText(diagnosticReport);
+      setDiagnosticCopied(true);
+      clearTimeout(diagnosticTimer.current);
+      diagnosticTimer.current = setTimeout(() => setDiagnosticCopied(false), 2000);
+      showToast('Diagnostic copied');
+    } catch {
+      // Clipboard permission denied / insecure context: the <pre> below is
+      // still manually selectable.
+      showToast('Copy failed — select the text below to copy');
+    }
   };
 
   // Event delegation to catch clicks on dynamically rendered copy buttons
@@ -247,6 +278,28 @@ export default function MessageNode({
                 dangerouslySetInnerHTML={{ __html: renderedMessage.content }}
               />
             )}
+            {diagnostic && (
+              <div className="message-diagnostic" role="note" aria-label="Send failure diagnostic">
+                <div className="message-diagnostic-head">
+                  <span className="message-diagnostic-title">
+                    ⚠️ Diagnostic{diagnostic.stage ? ` — ${diagnostic.stage}` : ''}
+                    {diagnostic.status != null ? ` · HTTP ${diagnostic.status}` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-secondary message-diagnostic-copy"
+                    onClick={copyDiagnostic}
+                  >
+                    {diagnosticCopied ? 'Copied!' : 'Copy diagnostic'}
+                  </button>
+                </div>
+                {diagnostic.hint && <p className="message-diagnostic-hint">{diagnostic.hint}</p>}
+                <details className="message-diagnostic-details" open>
+                  <summary className="message-diagnostic-summary">Full report (copy this)</summary>
+                  <pre className="message-diagnostic-report">{diagnosticReport}</pre>
+                </details>
+              </div>
+            )}
             {timeLabel && <span className="message-time">{timeLabel}</span>}
           </Card.Body>
         </Card>
@@ -264,6 +317,18 @@ export default function MessageNode({
             <MenuIcon name="copy" />
             Copy
           </button>
+
+          {diagnostic && (
+            <button
+              type="button"
+              role="menuitem"
+              className="tg-menu-item"
+              onClick={() => { closeMenu(); copyDiagnostic(); }}
+            >
+              <MenuIcon name="copy" />
+              Copy diagnostic
+            </button>
+          )}
 
           {!readOnly && (
             <button
