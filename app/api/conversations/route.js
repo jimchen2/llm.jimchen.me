@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { redis } from '@/lib/redis';
 import { execPipelineChecked } from '@/lib/redisPipeline';
 import { isRedisOomError } from '@/lib/diagnostics';
@@ -15,6 +15,8 @@ import {
   isArchived,
   sweepAutoArchive,
 } from '@/lib/archive';
+import { relieveRedis } from '@/lib/coldStorage';
+import { deleteConversationFromPostgres, getConversationFromPostgres } from '@/lib/postgres';
 import { allowsRandomMode } from '@/lib/desktopGate';
 import { isTestMode } from '@/lib/testMode';
 import { ensureTestSeed } from '@/lib/testSeed';
@@ -28,7 +30,8 @@ export async function GET(req) {
   // belongs to. Archived or not, the row is returned as it is stored.
   const singleId = url.searchParams.get('id');
   if (singleId) {
-    const data = await redis.hgetall(`conv:${singleId}`);
+    let data = await redis.hgetall(`conv:${singleId}`);
+    if (!data || !data.id) data = (await getConversationFromPostgres(singleId))?.conv;
     if (!data || !data.id) {
       return NextResponse.json({ error: 'conversation_not_found' }, { status: 404 });
     }
@@ -212,6 +215,8 @@ export async function POST(req) {
   try {
     await execPipelineChecked(pipeline);
   } catch (err) {
+    // Full Redis: make room in the background so a retry goes through.
+    if (isRedisOomError(err)) after(() => relieveRedis(redis));
     return NextResponse.json(
       {
         error: isRedisOomError(err) ? 'redis_oom' : 'internal_error',
@@ -225,7 +230,8 @@ export async function POST(req) {
 
 export async function DELETE(req) {
   const { id } = await req.json();
-  
+
+  await deleteConversationFromPostgres(id);
   const pipeline = redis.pipeline();
   pipeline.zrem(CONVERSATION_INDEX_KEY, id);
   pipeline.zrem(ARCHIVE_INDEX_KEY, id);

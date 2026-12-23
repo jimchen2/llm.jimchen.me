@@ -66,7 +66,7 @@ export default function Sidebar({
   }, []);
   useEffect(() => {
     if (!showArchive || !dbToken) return;
-    fetch('/api/archive?offset=0&limit=1000', { headers: { 'x-db-token': dbToken } })
+    fetch('/api/archive?offset=0&limit=10000', { headers: { 'x-db-token': dbToken } })
       .then((response) => response.ok ? response.json() : { items: [] })
       .then((data) => setArchivedItems(Array.isArray(data.items) ? data.items : []))
       .catch(() => setArchivedItems([]));

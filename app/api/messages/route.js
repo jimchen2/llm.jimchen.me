@@ -2,6 +2,28 @@ import { NextResponse } from 'next/server';
 import { redis } from '@/lib/redis';
 import { modePersistsConversation } from '@/lib/modes';
 import { getConversationTtlSeconds, isArchived } from '@/lib/archive';
+import { restoreConversation } from '@/lib/coldStorage';
+import { findColdConversationIdByMessage, getConversationFromPostgres } from '@/lib/postgres';
+
+// The `msgs:{id}` key holding a message. Edits and deletes only send the
+// message ID, so every conversation is checked. One that was moved to Postgres
+// is brought back to Redis first, where the change is then made as usual.
+async function findMessageKey(id) {
+  const keys = await redis.keys('msgs:*');
+  const CHUNK_SIZE = 200;
+  for (let i = 0; i < keys.length; i += CHUNK_SIZE) {
+    const chunk = keys.slice(i, i + CHUNK_SIZE);
+    const pipeline = redis.pipeline();
+    chunk.forEach((key) => pipeline.hget(key, id));
+    const results = await pipeline.exec();
+    const hit = results.findIndex(([err, raw]) => !err && raw);
+    if (hit !== -1) return chunk[hit];
+  }
+  const coldId = await findColdConversationIdByMessage(id);
+  if (!coldId) return null;
+  await restoreConversation(redis, coldId);
+  return `msgs:${coldId}`;
+}
 
 export async function GET(req) {
   const conversationId = req.nextUrl.searchParams.get('conversationId');
@@ -12,14 +34,17 @@ export async function GET(req) {
   // opening an empty chat. A conversation that exists but simply has no
   // messages yet is still a valid, empty conversation.
   const convExists = await redis.exists(`conv:${conversationId}`);
-  if (!convExists) {
+  // Older conversations live in Postgres. A Postgres failure throws (500)
+  // rather than being reported as an expired conversation.
+  const cold = convExists ? null : await getConversationFromPostgres(conversationId);
+  if (!convExists && !cold) {
     return NextResponse.json(
       { error: 'conversation_expired', conversationId },
       { status: 404 }
     );
   }
 
-  const rawMessages = await redis.hgetall(`msgs:${conversationId}`);
+  const rawMessages = cold ? cold.messages : await redis.hgetall(`msgs:${conversationId}`);
   if (!rawMessages) return NextResponse.json([]);
 
   const rows = Object.values(rawMessages)
@@ -32,11 +57,8 @@ export async function GET(req) {
 export async function DELETE(req) {
   const { id } = await req.json();
   
-  // Since we don't pass conversationId in DELETE easily, we have to find it
-  // This is a bit expensive but fine for single user/small scale. 
-  // Alternatively, pass conversation_id from the frontend.
-  const keys = await redis.keys('msgs:*');
-  for (const key of keys) {
+  const key = await findMessageKey(id);
+  if (key) {
     const rawMsg = await redis.hget(key, id);
     if (rawMsg) {
       const msg = typeof rawMsg === 'string' ? JSON.parse(rawMsg) : rawMsg;
@@ -56,7 +78,6 @@ export async function DELETE(req) {
       
       pipeline.hdel(key, id);
       await pipeline.exec();
-      break;
     }
   }
   
@@ -65,14 +86,13 @@ export async function DELETE(req) {
 
 export async function PUT(req) {
   const { id, content } = await req.json();
-  const keys = await redis.keys('msgs:*');
-  for (const key of keys) {
+  const key = await findMessageKey(id);
+  if (key) {
     const rawMsg = await redis.hget(key, id);
     if (rawMsg) {
       const msg = typeof rawMsg === 'string' ? JSON.parse(rawMsg) : rawMsg;
       msg.content = content;
       await redis.hset(key, id, JSON.stringify(msg));
-      break;
     }
   }
   return NextResponse.json({ success: true });
@@ -83,6 +103,7 @@ export async function POST(req) {
   if (Array.isArray(messages) && messages.length > 0) {
     const convId = messages[0].conversation_id;
     const key = `msgs:${convId}`;
+    await restoreConversation(redis, convId);
     const pipeline = redis.pipeline();
     
     for (const m of messages) {

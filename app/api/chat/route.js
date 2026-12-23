@@ -11,9 +11,11 @@ import {
 } from "@/lib/modes";
 import { allowsRandomMode } from "@/lib/desktopGate";
 import { getConversationTtlSeconds, isArchived } from "@/lib/archive";
+import { relieveRedis, restoreConversation } from "@/lib/coldStorage";
 import { SETTINGS_KEY, resolveRequestModel } from "@/lib/settings";
 import {
   buildDiagnostic,
+  isRedisOomError,
   logDiagnostic,
   resolveRequestId,
   serverErrorBody,
@@ -221,6 +223,10 @@ export async function POST(req) {
         { status: 403, headers }
       );
     }
+
+    // Replying in an old chat brings it back from Postgres first, so the reply
+    // joins its history instead of starting an empty conversation in Redis.
+    await restoreConversation(redis, conversationId);
 
     // Enforce the short-conversation cap on the server as well as in the UI.
     // Count the ancestry before accepting another complete user/assistant turn.
@@ -572,6 +578,8 @@ export async function POST(req) {
       { headers }
     );
   } catch (err) {
+    // Full Redis: make room in the background so a retry goes through.
+    if (isRedisOomError(err)) after(() => relieveRedis(redis));
     // Redis down, JSON parse of a stored message, pipeline failure… — this
     // used to surface as a bare "Server returned status 500" with the real
     // reason only in an unhandled server stack trace. Now the client gets

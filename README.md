@@ -86,7 +86,8 @@ separate page:
   (`ARCHIVE_AUTO_AFTER_HOURS`, 24 hours by default). The chat list therefore
   only holds what is current, and everything older than a day waits in the
   archive.
-- Archived chats are kept in Redis **without an expiry** — the archive is a
+- Archived chats are kept **without an expiry** (in Redis, then in Postgres
+  after a week, see [Cold storage](#cold-storage-in-postgres)) — the archive is a
   durable place, not the cache window. Unarchiving gives the chat its normal
   cache expiry back and restarts the one-day rule, so it stays in the chat
   list for another day.
@@ -189,6 +190,10 @@ For the full setup, copy `.env.example` to `.env` and fill in:
 | --- | --- |
 | `REDIS_URL` | Redis connection string used for message/stream storage |
 | `APP_PASSWORD` | The single app password, sent as `x-db-token` |
+| `POSTGRES_URL` | Postgres for conversations idle for over a week (`DATABASE_URL` and `NILEDB_URL` work too). Unset: everything stays in Redis |
+| `CRON_SECRET` | Protects the daily move to Postgres; Vercel sends it to `/api/cron/cold-storage` |
+| `COLD_STORAGE_DAYS` | Idle days before a conversation moves to Postgres (default `7`) |
+| `REDIS_MAX_MB` | Redis size limit when the server does not report one (default `250`) |
 | `ARCHIVE_AUTO_AFTER_HOURS` | How long a conversation may sit idle before it is archived automatically (default `24`, one day) |
 | `TEST_MODE` | Set to `true` to skip the password and load a few sample conversations (see `lib/testConversations.js`). No Redis and no API key are needed: data lives in memory (`lib/memoryStore.js`) and replies are canned. Off by default; do not enable it on a public deployment |
 | `API_KEY` | Gemini API key — one key for **all** modes |
@@ -213,6 +218,22 @@ their system prompt. All of them keep the full conversation history.
 Every mode uses the same `API_KEY` and `DEFAULT_MODEL`; there are no per-mode
 keys or models. `GEMINI_API_KEY` and the legacy `DEFAULT_MODE_API_KEY` are still
 accepted as aliases of `API_KEY`.
+
+#### Cold storage in Postgres
+
+Redis is small, so old conversations move to Postgres (`lib/coldStorage.js`):
+
+- **Daily** (`vercel.json` cron): everything idle for more than 7 days.
+- **When Redis is nearly full** (85% at the daily run, or as soon as it rejects
+  a new message): the least recently used chats move early until Redis is under
+  70%. Chats used within the last day always stay.
+
+Moved chats stay in the archive and open as usual. Replying to, editing or
+unarchiving one brings it back to Redis. A chat is deleted from Redis only
+after Postgres has committed it, and only if it did not change meanwhile.
+
+`GET /api/cold-storage/migrate` (with `x-db-token`) shows how full Redis is and
+whether Postgres is reachable; `POST` runs the move right away.
 
 #### When Redis runs out of memory (`OOM command not allowed…`)
 

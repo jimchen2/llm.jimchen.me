@@ -108,3 +108,24 @@ test('places instants on the US Central calendar date across DST changes', () =>
   assert.equal(calendarDate(Date.parse('2026-11-02T05:59:00Z')), '2026-11-01');
   assert.equal(calendarDate(Date.parse('2026-11-02T06:00:00Z')), '2026-11-02');
 });
+
+test('conversations moved to Postgres still count, without double-counting branch copies', async () => {
+  const redis = createMemoryRedis();
+  const id = `usage-cold-${Date.now()}`;
+  const at = Date.parse('2002-03-04T18:00:00Z');
+  try {
+    await redis.hset(`conv:${id}`, { id, mode: 'random' });
+    await redis.hset(`msgs:${id}`, {
+      copy: JSON.stringify({ id: 'copy', usage_id: 'original', role: 'user', created_at: at }),
+    });
+    // Shaped like getColdRandomUsageMessages(): created_at arrives as text.
+    const cold = [
+      { conv_id: 'c', msg_id: 'original', id: 'original', usage_id: null, role: 'user', created_at: String(at) },
+      { conv_id: 'c', msg_id: 'reply', id: 'reply', usage_id: null, role: 'assistant', created_at: String(at + 1) },
+    ];
+    const days = await getRandomMessageCounts(redis, cold);
+    assert.equal(days.find((day) => day.date === '2002-03-04')?.count, 2);
+  } finally {
+    await redis.del(`conv:${id}`, `msgs:${id}`);
+  }
+});
