@@ -14,6 +14,7 @@ import {
   sanitizeRequestId,
   resolveRequestId,
   serverErrorBody,
+  isRedisOomError,
 } from '../lib/diagnostics.js';
 
 test('createRequestId is unique, prefixed and log-friendly', () => {
@@ -183,6 +184,52 @@ test('payload sizes are carried into the report (large-paste debugging)', () => 
   });
   assert.equal(merged.payloadBytes, 4500000); // original wins
   assert.equal(merged.extra.streamedChars, 9);
+});
+
+test('Redis OOM is classified as redis_oom at every stage, with an operator hint', () => {
+  const oom = new Error("OOM command not allowed when used memory > 'maxmemory'.");
+  assert.equal(isRedisOomError(oom), true);
+  assert.equal(isRedisOomError(oom.message), true);
+  assert.equal(isRedisOomError(new Error('ECONNREFUSED')), false);
+  assert.equal(isRedisOomError(null), false);
+
+  // The reported failure: SUBSCRIBE rejected at open-stream. It must not be
+  // labelled a generic stream failure ("reload to check — the reply may
+  // already be saved"), because under OOM the POST's writes were rejected
+  // too and nothing was saved.
+  assert.equal(classifyFailure({ error: oom, status: 500, stage: 'open-stream' }), 'redis_oom');
+  assert.equal(classifyFailure({ error: oom, status: 500, stage: 'post-chat' }), 'redis_oom');
+  assert.equal(classifyFailure({ error: oom, stage: 'llm' }), 'redis_oom');
+  // A synthetic client-side "Server returned status 500" still classifies
+  // via the server's error body/detail.
+  const serverDetail = parseErrorBody(JSON.stringify({ error: 'redis_oom', detail: oom.message }));
+  assert.equal(
+    classifyFailure({ error: new Error('Server returned status 500'), status: 500, stage: 'post-chat', serverDetail }),
+    'redis_oom'
+  );
+
+  const hint = getErrorHint({ kind: 'redis_oom' });
+  assert.match(hint, /maxmemory/);
+  assert.match(hint, /--bigkeys/);
+  assert.match(hint, /volatile-/);
+
+  // The code stamped on the wire is redis_oom so any consumer can tell.
+  const body = serverErrorBody({ requestId: 'chat-1', stage: 'post-chat', error: oom, status: 500 });
+  assert.equal(body.error, 'redis_oom');
+  assert.equal(body.detail, oom.message);
+
+  // End to end through buildDiagnostic: kind + hint + copyable report.
+  const d = buildDiagnostic({ stage: 'open-stream', endpoint: '/api/chatstream', method: 'GET', status: 500, error: oom });
+  assert.equal(d.kind, 'redis_oom');
+  assert.match(d.hint, /Redis is out of memory/);
+  assert.match(d.report, /kind: redis_oom/);
+  assert.match(d.report, /maxmemory/);
+
+  // An already-diagnosed OOM keeps the classification when the client
+  // rebuilds the diagnostic from the server's SSE error event.
+  const merged = buildDiagnostic({ error: diagnosticError(d), chunksReceived: 0, bytesReceived: 1323 });
+  assert.equal(merged.kind, 'redis_oom');
+  assert.match(merged.hint, /out of memory/i);
 });
 
 test('formatDiagnosticReport handles missing/partial input', () => {
