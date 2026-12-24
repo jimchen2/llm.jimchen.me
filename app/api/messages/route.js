@@ -1,7 +1,5 @@
 import { NextResponse } from 'next/server';
 import { redis } from '@/lib/redis';
-import { modePersistsConversation } from '@/lib/modes';
-import { getConversationTtlSeconds, isArchived } from '@/lib/archive';
 import { restoreConversation } from '@/lib/coldStorage';
 import { findColdConversationIdByMessage, getConversationFromPostgres } from '@/lib/postgres';
 
@@ -110,24 +108,12 @@ export async function POST(req) {
       pipeline.hset(key, m.id, JSON.stringify(m));
     }
 
-    // Random-mode conversations are kept in Redis forever, so their messages get
-    // no TTL either (this is the branch/duplicate path in the UI). The mode is
-    // read from the stored conversation, not from the request. The conversation
-    // hash and the shared index are persisted too, so a random conversation is
-    // never left with a partially expiring state.
-    const conversation = await redis.hgetall(`conv:${convId}`);
-    // Random-mode conversations and archived conversations are kept forever;
-    // everything else follows the normal cache expiry.
-    if (
-      modePersistsConversation(conversation && conversation.mode) ||
-      isArchived(conversation)
-    ) {
-      pipeline.persist(key);
-      pipeline.persist(`conv:${convId}`);
-      pipeline.persist('conversations:index');
-    } else {
-      pipeline.expire(key, getConversationTtlSeconds());
-    }
+    // No TTL on the messages (this is the branch/duplicate path in the UI):
+    // the conversation hash and the shared index are persisted too, so a
+    // conversation is never left with a partially expiring state.
+    pipeline.persist(key);
+    pipeline.persist(`conv:${convId}`);
+    pipeline.persist('conversations:index');
     await pipeline.exec();
   }
   return NextResponse.json({ success: true });

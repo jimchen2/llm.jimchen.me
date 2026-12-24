@@ -61,9 +61,9 @@ https://github.com/jimchen2/llm.jimchen.me/raw/refs/heads/master/public/annoying
 - One unified draft: the composer holds a single unsent draft — not one per conversation or per mode. It is saved on the server (Redis `app_llm_draft`, no expiry, `GET`/`POST /api/draft`), debounced as you type and cached in localStorage for an instant paint, so the same text is in the box on every chat, mode and device. Sending the message clears it everywhere (a newer empty tombstone wins); when the local cache and the server disagree, the newer `updatedAt` wins. Old per-chat drafts in localStorage are migrated into the unified slot on first read.
 - Random mode (`/random`): no system prompt at all. Its conversations look and
   behave like every other conversation on any device — a phone or tablet gets
-  the same composer and message actions as a computer. Its conversations,
-  messages and sidebar entry never expire in Redis. See [Random
-  mode](#random-mode-available-on-every-device-no-redis-expiry).
+  the same composer and message actions as a computer. Like every
+  conversation now, its messages and sidebar entry never expire in Redis. See
+  [Random mode](#random-mode-available-on-every-device-no-redis-expiry).
 
 ### Archive
 
@@ -89,12 +89,12 @@ separate page:
   archive.
 - Archived chats are kept **without an expiry** (in Redis, then in Postgres
   after a week, see [Cold storage](#cold-storage-in-postgres)) — the archive is a
-  durable place, not the cache window. Unarchiving gives the chat its normal
-  cache expiry back and restarts the one-day rule, so it stays in the chat
-  list for another day.
-- A chat is cached for twice the archive window (two days by default), so it
-  is still around when it is time to archive it. Raise `CACHE_TTL_SECONDS` to
-  keep chats longer before they are archived.
+  durable place. Unarchiving restarts the one-day rule, so the chat stays in
+  the chat list for another day before it is swept back.
+- **No chat expires, archived or not.** Conversations (and their messages and
+  sidebar entry) are written to Redis **without a TTL**, in every mode, so
+  nothing is ever deleted on its own — only cold storage moving a chat to
+  Postgres (it stays readable) or an explicit delete removes one.
 - Endpoints: `GET /api/archive` lists the archived chats (with their total
   count), `POST /api/archive` with `{ id, archived }` archives or unarchives
   one. `GET /api/conversations` keeps returning the chat list only.
@@ -259,9 +259,8 @@ Then either raise `maxmemory` (or the managed plan's memory/size), or delete
 old conversations (the app's Archive/chats Delete, or `UNLINK msgs:<id>
 conv:<id>` for a chosen chat). Two traps specific to this app:
 
-- The `volatile-*` eviction policies cannot help: random-mode and archived
-  conversations are stored **without a TTL**, and volatile policies only
-  evict keys that have one.
+- The `volatile-*` eviction policies cannot help: conversations are stored
+  **without a TTL**, and volatile policies only evict keys that have one.
 - An `allkeys-*` policy would "fix" it by silently evicting live
   conversations and messages. Free real space or raise the limit instead.
 
@@ -298,9 +297,9 @@ tablets included**:
   random on any device. The gate was a UI gate, not a security boundary.
 - Its conversations never expire in Redis: `conv:{id}`, `msgs:{id}` and the
   shared `conversations:index` are written without a TTL (and `PERSIST` clears
-  any earlier one), while every other mode keeps `CACHE_TTL_SECONDS`. Should an
-  older index still have kept a TTL, `GET /api/conversations` recovers random
-  conversations from `conv:*` and persists the index again, so they never
-  disappear from the sidebar. Deleting a random-mode conversation is still
-  possible (the `×` button / `DELETE /api/conversations`) — it just never
-  expires on its own.
+  any earlier one). No mode gets a TTL any more — every conversation is kept
+  the same way. Should an older index still have kept a TTL,
+  `GET /api/conversations` recovers the conversations from `conv:*` and
+  persists the index again, so they never disappear from the sidebar.
+  Deleting a conversation is still possible (the `×` button /
+  `DELETE /api/conversations`) — it just never expires on its own.
