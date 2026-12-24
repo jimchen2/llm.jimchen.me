@@ -321,6 +321,33 @@ p:has(.katex-display) {
 }
 
 /* ==================================================== */
+/* COLLAPSED RAIL — NEW CHAT                            */
+/* ==================================================== */
+/* The desktop sidebar collapses to a narrow rail, but "New chat" has to
+   stay one click away while it is collapsed, so the rail repeats the action
+   as a compact icon button. It is a separate element (`.chat-new-chat-rail`)
+   instead of the sidebar's `.chat-new-chat` on purpose: that class carries
+   rules the rail must not inherit — the icon is hidden outside the Telegram
+   themes, and inside them the button becomes an absolutely-positioned
+   floating FAB. The Telegram themes re-style this button again in
+   telegram.css. */
+.chat-sidebar-rail .chat-new-chat-rail {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.chat-sidebar-rail .chat-new-chat-rail-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: currentColor;
+}
+
+/* ==================================================== */
 /* OWN-MESSAGES TOGGLE (the slim chat header)           */
 /* ==================================================== */
 /* Every non-Telegram appearance shows a slim bar at the top

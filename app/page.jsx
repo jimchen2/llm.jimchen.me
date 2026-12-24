@@ -1537,9 +1537,26 @@ export default function App({ routeMode = "default" }) {
         style={{ width: sidebarCollapsed ? "56px" : "280px" }}
       >
         {sidebarCollapsed ? (
-          <div className="chat-sidebar-rail h-100 bg-dark border-end border-secondary p-2 d-flex justify-content-center align-items-start">
+          <div className="chat-sidebar-rail h-100 bg-dark border-end border-secondary p-2 d-flex flex-column justify-content-start align-items-center gap-3">
             <Button variant="outline-light" size="sm" onClick={() => setSidebarCollapsed(false)} aria-label="Expand sidebar" title="Expand sidebar">
               <span aria-hidden="true">›</span>
+            </Button>
+            {/* Collapsing the sidebar must not take "New chat" with it: the rail
+                repeats the action as a compact icon button. It deliberately does
+                not reuse `.chat-new-chat`, whose rules (hidden icon outside the
+                Telegram themes, floating FAB inside them) target the open
+                sidebar's button only. */}
+            <Button
+              variant="outline-light"
+              size="sm"
+              className="chat-new-chat-rail"
+              onClick={handleNewChat}
+              aria-label="New chat"
+              title="New chat"
+            >
+              <svg className="chat-new-chat-rail-icon" viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+                <path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zM20.7 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
+              </svg>
             </Button>
           </div>
         ) : showSettings && !isMobileSidebar ? (
