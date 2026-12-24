@@ -954,6 +954,46 @@ html[data-theme="telegram-dark"] .tg-wallpaper-pattern {
   background: var(--tg-chat-hover);
 }
 
+/* The rail keeps its own new-chat action while collapsed: the same pencil
+   FAB as the open sidebar, parked at the island's foot. It has to leave the
+   flow — the rail's padding would otherwise pin it directly under the
+   hamburger — and it carries its own class so the `.chat-new-chat` rules
+   above, which target the open sidebar's button, cannot pull it out of the
+   rail. `right: 0.75rem` on the 4.5rem island also centers it horizontally. */
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-sidebar-rail .chat-new-chat-rail {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 3;
+  width: 3rem;
+  min-width: 3rem;
+  height: 3rem;
+  margin: 0;
+  padding: 0;
+  color: #ffffff !important;
+  background: var(--tg-primary) !important;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: 0 4px 12px rgba(16, 35, 47, 0.24);
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-sidebar-rail .chat-new-chat-rail:hover:not(:disabled) {
+  color: #ffffff !important;
+  background: var(--tg-primary-shade) !important;
+  transform: translateY(-1px);
+}
+
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-sidebar-rail .chat-new-chat-rail:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+:is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-app-root .chat-sidebar-rail .chat-new-chat-rail-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: currentColor;
+}
+
 /* ---- Chat-list header (Web A #LeftMainHeader / .left-header) ---- */
 :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-sidebar .chat-sidebar-header,
 :is(html[data-theme="telegram"], html[data-theme="telegram-dark"]) .chat-mobile-sidebar .chat-sidebar-header {
