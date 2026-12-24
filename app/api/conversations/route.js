@@ -6,12 +6,10 @@ import {
   DEFAULT_MODE,
   normalizeMode,
   modeWriteRequiresComputer,
-  modePersistsConversation,
 } from '@/lib/modes';
 import {
   ARCHIVE_INDEX_KEY,
   CONVERSATION_INDEX_KEY,
-  getConversationTtlSeconds,
   isArchived,
   sweepAutoArchive,
 } from '@/lib/archive';
@@ -110,7 +108,6 @@ export async function GET(req) {
         recovered.push({
           id: chunkIds[j],
           createdAt: Number(data.created_at) || Date.now(),
-          mode: normalizeMode(data.mode),
         });
       }
 
@@ -135,18 +132,16 @@ export async function GET(req) {
   }
 
   // Index the recovered conversations again, keeping the usual newest-first
-  // order. Persistent (random-mode) ones also have any leftover TTL cleared on
-  // their conversation and message hashes. The index itself is persisted as
-  // well: it holds at least one never-expiring conversation, so there is no
-  // reason to let it expire and rely on this recovery path again later.
+  // order, and clear any leftover TTL on their conversation and message
+  // hashes (data written before conversations stopped expiring). The index
+  // itself is persisted as well: nothing in it expires any more, so there is
+  // no reason to let it expire and rely on this recovery path again later.
   if (recovered.length > 0) {
     const pipeline = redis.pipeline();
-    recovered.forEach(({ id, createdAt, mode }) => {
+    recovered.forEach(({ id, createdAt }) => {
       pipeline.zadd(CONVERSATION_INDEX_KEY, createdAt, id);
-      if (modePersistsConversation(mode)) {
-        pipeline.persist(`conv:${id}`);
-        pipeline.persist(`msgs:${id}`);
-      }
+      pipeline.persist(`conv:${id}`);
+      pipeline.persist(`msgs:${id}`);
     });
     pipeline.persist(CONVERSATION_INDEX_KEY);
     await pipeline.exec();
@@ -193,19 +188,12 @@ export async function POST(req) {
     mode: resolvedMode,
   });
 
-  // Expiration: most conversations are cache-like and expire after
-  // CACHE_TTL_SECONDS. Random-mode conversations never expire — PERSIST also
-  // clears a TTL if the same ID (or the shared index) was written before. The
-  // index is shared by all modes, but a persistent conversation needs it to
-  // stay forever too; stale IDs from expired conversations are pruned by GET.
-  if (modePersistsConversation(resolvedMode)) {
-    pipeline.persist(`conv:${id}`);
-    pipeline.persist(CONVERSATION_INDEX_KEY);
-  } else {
-    const ttl = getConversationTtlSeconds();
-    pipeline.expire(`conv:${id}`, ttl);
-    pipeline.expire(CONVERSATION_INDEX_KEY, ttl);
-  }
+  // No expiration: the conversation and the shared index are persisted, which
+  // also clears a TTL if the same ID (or the index) was written before this
+  // change. Stale IDs from conversations that expired back then are still
+  // pruned by GET.
+  pipeline.persist(`conv:${id}`);
+  pipeline.persist(CONVERSATION_INDEX_KEY);
 
   // Checked: a bare exec() resolves even when Redis OOM-rejects the ZADD/
   // HSET, which used to report a created conversation that was never

@@ -17,11 +17,13 @@ test('memory store is seeded with the sample conversations', async () => {
   assert.equal(conv.title, 'Binary search complexity');
   assert.equal(conv.mode, 'default');
 
-  // The random-mode sample is visible like the others but has no expiry, and
-  // the shared index is kept forever because it contains that conversation.
+  // No sample has an expiry — conversations are never deleted — and neither
+  // does the shared index.
   assert.equal((await redis.hgetall('conv:test-conv-random')).mode, 'random');
   assert.equal(await redis.ttl('conv:test-conv-random'), -1);
   assert.equal(await redis.ttl('msgs:test-conv-random'), -1);
+  assert.equal(await redis.ttl('conv:test-conv-coding'), -1);
+  assert.equal(await redis.ttl('msgs:test-conv-coding'), -1);
   assert.equal(await redis.ttl('conversations:index'), -1);
 
   const messages = await redis.hgetall('msgs:test-conv-coding');

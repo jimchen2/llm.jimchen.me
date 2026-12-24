@@ -19,7 +19,6 @@ const {
 const {
   formatArchivedAt,
   getAutoArchiveAfterMs,
-  getConversationTtlSeconds,
   isArchived,
   isAutoArchiveDue,
 } = await import('../lib/archiveState.js');
@@ -39,6 +38,8 @@ function makeConversation(redis, id, ageMs, extra = {}) {
     mode: 'default',
     ...extra,
   });
+  // Seeded with a TTL like a conversation written before they stopped
+  // expiring: the sweep must clear it (PERSIST) so the chat is kept.
   pipeline.expire(`conv:${id}`, 86400);
   pipeline.expire(`msgs:${id}`, 86400);
   return pipeline.exec();
@@ -127,8 +128,8 @@ test('unarchiving puts the conversation back and restarts the one-day rule', asy
 
   // It counts as "just used" again, so it is not archived right away.
   assert.equal(isAutoArchiveDue(conv), false);
-  // And it gets the normal cache expiry back.
-  assert.equal(await redis.ttl('conv:to-unarchive'), getConversationTtlSeconds());
+  // And no expiry comes back with it: conversations are never deleted.
+  assert.equal(await redis.ttl('conv:to-unarchive'), -1);
 
   await redis.del('conv:to-unarchive', 'msgs:to-unarchive');
   await redis.zrem(CONVERSATION_INDEX_KEY, 'to-unarchive');
@@ -171,7 +172,4 @@ test('the archive page phrases how long ago a chat was archived', () => {
 
 test('the automatic window is one day by default', () => {
   assert.equal(getAutoArchiveAfterMs(), 24 * HOUR);
-  // A conversation has to outlive the archive window, otherwise it would be
-  // gone before it could be archived.
-  assert.equal(getConversationTtlSeconds(), 48 * 60 * 60); // seconds
 });

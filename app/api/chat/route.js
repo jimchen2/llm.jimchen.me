@@ -7,10 +7,8 @@ import {
   getModeMemory,
   getModeMaxMessages,
   modeWriteRequiresComputer,
-  modePersistsConversation,
 } from "@/lib/modes";
 import { allowsRandomMode } from "@/lib/desktopGate";
-import { getConversationTtlSeconds, isArchived } from "@/lib/archive";
 import { relieveRedis, restoreConversation } from "@/lib/coldStorage";
 import {
   SETTINGS_KEY,
@@ -281,14 +279,9 @@ export async function POST(req) {
 
     const { systemPrompt } = getModeConfig(mode);
 
-    // The stored conversation decides how long the data is kept: random-mode
-    // conversations and archived conversations are never expired, everything
-    // else follows the normal cache expiry.
+    // No conversation ever gets a TTL: the stored row is read only to know
+    // whether the conversation exists before updating `updated_at` below.
     const conversation = await redis.hgetall(`conv:${conversationId}`);
-    const keepsForever =
-      modePersistsConversation(mode) ||
-      modePersistsConversation(conversation && conversation.mode) ||
-      isArchived(conversation);
 
     const pipeline = redis.pipeline();
 
@@ -310,24 +303,14 @@ export async function POST(req) {
     };
     pipeline.hset(msgKey, botMsgId, JSON.stringify(botPayload));
 
-    // Random-mode conversations are kept in Redis forever: no TTL on the messages,
-    // the conversation hash, or the shared conversation index (PERSIST also
-    // clears a TTL set earlier). Archived conversations are kept too — the
-    // archive is meant to outlive the cache window. Every other mode keeps the
-    // normal cache expiry.
-    if (keepsForever) {
-      pipeline.persist(msgKey);
-      pipeline.persist(`conv:${conversationId}`);
-      pipeline.persist('conversations:index');
-    } else {
-      const ttl = getConversationTtlSeconds();
-      pipeline.expire(msgKey, ttl);
-      pipeline.expire(`conv:${conversationId}`, ttl);
-      // Extend the shared index expiration for cache-like modes. (The index is
-      // kept forever once any random-mode conversation is stored in it; stale IDs
-      // from expired conversations are pruned by GET /api/conversations.)
-      pipeline.expire('conversations:index', ttl);
-    }
+    // No TTL on the messages, the conversation hash or the shared
+    // conversation index — PERSIST on every write also clears a TTL set
+    // before this change, so a conversation is never expired, only deleted
+    // by hand. (Stale IDs from conversations that did expire back then are
+    // pruned by GET /api/conversations.)
+    pipeline.persist(msgKey);
+    pipeline.persist(`conv:${conversationId}`);
+    pipeline.persist('conversations:index');
 
     // Remember when the conversation was last used: the automatic one-day
     // archive rule looks at this timestamp. Only an existing conversation is
