@@ -63,6 +63,23 @@ export async function GET(req) {
 
   let streamController = null;
 
+  // Completion marker. Without it the client cannot tell a reply that finished
+  // from a connection that a proxy, a platform timeout or a network change
+  // closed quietly: both look like a clean end of the response body, so a
+  // truncated reply used to be accepted as the whole answer. lib/chatSend.js
+  // treats a stream that ended without this event as dropped and resumes it.
+  // The frame carries no `data:` on purpose: the client deployed before this
+  // change throws on an unexpected JSON object in the stream, and it ignores an
+  // event with no payload. A tab that survives a deployment therefore keeps
+  // working, it just cannot tell a quiet close from a finished reply.
+  const sendDoneEvent = () => {
+    try {
+      streamController?.enqueue(encoder.encode('event: done\n\n'));
+    } catch {
+      /* stream already gone */
+    }
+  };
+
   const sendDiagnosticEvent = (diagnostic) => {
     try {
       streamController?.enqueue(
@@ -77,6 +94,7 @@ export async function GET(req) {
     if (closed || incomingChannel !== targetChannel) return;
 
     if (message === '[DONE]') {
+      sendDoneEvent();
       cleanup();
       return;
     }
@@ -120,6 +138,8 @@ export async function GET(req) {
       }
       if (record.diagnostic) {
         sendDiagnosticEvent(record.diagnostic);
+      } else {
+        sendDoneEvent();
       }
     } catch {
       /* stream already gone */

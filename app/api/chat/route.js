@@ -303,6 +303,20 @@ export async function POST(req) {
     };
     pipeline.hset(msgKey, botMsgId, JSON.stringify(botPayload));
 
+    // Clear any replay record left by an earlier attempt at this same bot
+    // message. The client generates both ids, so a retried send (see
+    // lib/chatSend.js: a server-reported generation failure is retried with a
+    // fresh POST) reuses them — and `/api/chatstream` polls `msgdone:<id>` the
+    // moment it subscribes. A record from the previous attempt would therefore
+    // be replayed to the new stream instead of the new generation's output,
+    // ending it with the old error within one poll tick. Deleting it here makes
+    // "the record exists" mean again "the reply we are generating has finished".
+    //
+    // Best-effort inside the same pipeline: a rejected DEL under a full Redis
+    // leaves the old behaviour (a stale replay), which is better than failing
+    // the whole write.
+    pipeline.del(`msgdone:${botMsgId}`);
+
     // No TTL on the messages, the conversation hash or the shared
     // conversation index — PERSIST on every write also clears a TTL set
     // before this change, so a conversation is never expired, only deleted

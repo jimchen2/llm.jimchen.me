@@ -61,6 +61,9 @@ export default function MessageNode({
   // the text sits in the box at the bottom).
   isEditing = false,
   onEdit,
+  // Stop the automatic retries on this reply (lib/resilience.js recovery loop).
+  // Only rendered while a retry is actually running.
+  onStopRecovery,
 }) {
 
   // The Telegram themes (light and dark) drop the action row from the top of
@@ -149,6 +152,38 @@ export default function MessageNode({
   const diagnosticReport = diagnostic
     ? (diagnostic.report || formatDiagnosticReport(diagnostic))
     : '';
+
+  // Self-healing retry in progress (see lib/resilience.js). While this is set
+  // the bubble is *not* failed: the send dropped (offline, killed HTTP stream,
+  // 502) and lib/chatSend.js is reconnecting on its own, keeping whatever text
+  // already arrived. The note is replaced by the reply when a retry succeeds and
+  // by the diagnostic panel only when recovery gives up or is stopped.
+  const recovery = msg.role !== 'user' && msg.recovery && typeof msg.recovery === 'object'
+    ? msg.recovery
+    : null;
+  // A live countdown, so "retrying in 3s" actually counts down instead of
+  // repeating the number the plan was written with.
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!recovery || !recovery.delayMs) return undefined;
+    const timer = setInterval(() => setTick((n) => n + 1), 500);
+    return () => clearInterval(timer);
+  }, [recovery]);
+  const retryInSeconds = recovery && recovery.delayMs
+    ? Math.max(0, Math.ceil(((recovery.at || 0) + recovery.delayMs - Date.now()) / 1000))
+    : 0;
+  // The plan's message carries "(attempt 2 of 6 in 3s)"; the bubble shows the
+  // count and a live countdown separately, so the suffix is dropped here.
+  const recoveryLabel = recovery
+    ? String(recovery.message || 'Reconnecting…')
+        .replace(/\s*\(attempt[^)]*\)\s*\.?$/, '')
+        .trim() || 'Reconnecting…'
+    : '';
+
+  const stopRecovery = () => {
+    closeMenu();
+    if (msg?.id && onStopRecovery) onStopRecovery(msg.id);
+  };
 
   const copyDiagnostic = async () => {
     if (!diagnosticReport) return;
@@ -278,6 +313,28 @@ export default function MessageNode({
                 dangerouslySetInnerHTML={{ __html: renderedMessage.content }}
               />
             )}
+            {recovery && (
+              <div className="message-recovery" role="status" aria-live="polite">
+                <span className="message-recovery-dot" aria-hidden="true" />
+                <span className="message-recovery-text">
+                  {retryInSeconds > 0
+                    ? `${recoveryLabel} — retrying in ${retryInSeconds}s`
+                    : recoveryLabel}
+                </span>
+                <span className="message-recovery-count">
+                  {recovery.attempt}/{recovery.total}
+                </span>
+                {onStopRecovery && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-link message-recovery-stop"
+                    onClick={stopRecovery}
+                  >
+                    Stop
+                  </button>
+                )}
+              </div>
+            )}
             {diagnostic && (
               <div className="message-diagnostic" role="note" aria-label="Send failure diagnostic">
                 <div className="message-diagnostic-head">
@@ -327,6 +384,18 @@ export default function MessageNode({
             >
               <MenuIcon name="copy" />
               Copy diagnostic
+            </button>
+          )}
+
+          {recovery && onStopRecovery && (
+            <button
+              type="button"
+              role="menuitem"
+              className="tg-menu-item"
+              onClick={stopRecovery}
+            >
+              <MenuIcon name="delete" />
+              Stop retrying
             </button>
           )}
 

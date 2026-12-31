@@ -236,6 +236,49 @@ after Postgres has committed it, and only if it did not change meanwhile.
 `GET /api/cold-storage/migrate` (with `x-db-token`) shows how full Redis is and
 whether Postgres is reachable; `POST` runs the move right away.
 
+#### When a send fails: self-healing retries (no refresh needed)
+
+A reply is generated in the background, so most failures are only in the
+*connection* — the phone switches to LTE mid-upload, a proxy closes the long
+lived stream, a deployment instance restarts. The answer is usually still
+coming; only the browser lost sight of it. Rather than ending the message with
+"Failed to send message" and waiting for a manual refresh, the send runs inside
+a recovery loop: `lib/chatSend.js` (the pipeline) asks `lib/resilience.js` (the
+policy) what to do and retries on its own every few seconds.
+
+| What happened | What the tab does |
+| --- | --- |
+| The internet died before the POST left | waits for the `online` event, asks the server whether the turn was stored, then resends |
+| The POST reached the server but the response was lost | finds the stored turn with `GET /api/messages` and reads the reply — **never** re-sends, because a second `POST /api/chat` would start a second generation on the same Redis channel |
+| The stream broke mid-reply | reopens `GET /api/chatstream?id=<bot message>`, which replays the whole reply from its `msgdone:<id>` record, or continues with the chunks still to come |
+| The stream closed quietly, with no completion marker | treated as truncated (that is how a proxy idle timeout looks), never accepted as a finished answer |
+| The stream endpoint is down | skips it and polls `GET /api/messages` until the reply is saved |
+| The server reported the generation failed | resends the message so Gemini runs again (a replay would return the same stored error) |
+
+- Backoff: 1s, 2s, 4s… capped at 15s, six attempts in total, with ±25% jitter.
+  A Redis that is full or a Gemini `429` waits 3–4× longer before the first
+  retry, because hammering those makes them worse.
+- Failures that cannot change between attempts (413 payload too large, 401/403
+  password, 409 chat full, 404 expired, an invalid API key) are reported
+  immediately instead of burning six attempts.
+- While retrying, the bubble keeps the text that arrived and shows a yellow
+  "Stream dropped — reconnecting (attempt 2 of 6)" note with a countdown and a
+  **Stop** button. Nothing looks failed until the loop genuinely gives up, and a
+  recovered reply replaces the note without the user touching anything.
+- The complete reply always wins: after any reconnect the saved copy from
+  `/api/messages` is preferred, because chunks published while the tab was away
+  cannot be replayed by a live stream.
+- Opening a chat whose reply is still being generated (after a refresh, or in a
+  second tab) resumes it the same way, so an empty bubble fills itself in.
+  Every reply now ends with an `event: done` stream frame (deliberately payload-free,
+  so a tab running the previous code ignores it) which lets the client tell a
+  finished reply from a connection that was cut short.
+
+Simulated in `tests/chatSend.test.mjs` (send → internet lost, send → stream
+broke, stream down, generation failed, permanent failure, Stop) and in
+`tests/resilience.test.mjs` (backoff, retryable vs. terminal failures, text
+reconciliation, connectivity).
+
 #### When Redis runs out of memory (`OOM command not allowed…`)
 
 If sends fail with `OOM command not allowed when used memory > 'maxmemory'`

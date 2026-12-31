@@ -7,17 +7,21 @@ import Sidebar from "../components/Sidebar";
 import SettingsPanel from "../components/SettingsPanel";
 import MessageNode from "../components/MessageNode";
 import ChatAvatar from "../components/ChatAvatar";
-import { updateReplyContent, updateReplyModel, attachReplyDiagnostic } from "../lib/replyContent";
+import {
+  updateReplyContent,
+  updateReplyModel,
+  attachReplyDiagnostic,
+  setReplyRecovery,
+} from "../lib/replyContent";
 import {
   buildDiagnostic,
   createRequestId,
-  diagnosticError,
   formatDiagnosticReport,
-  readErrorBody,
   summarizeDiagnostic,
   timedFetch,
-  truncate,
 } from "../lib/diagnostics";
+import { deliverSend } from "../lib/chatSend";
+import { createConnectionMonitor } from "../lib/resilience";
 import { buildBranchMessages, getBranchMode } from "../lib/branching";
 import {
   getModeChatPath,
@@ -837,6 +841,10 @@ export default function App({ routeMode = "default" }) {
         setMessages(msgMap);
         setCurrentId(lastId);
         setActiveConversation(convId);
+        // A reply still being generated when this conversation was opened
+        // streams into its own bubble instead of waiting for a refresh.
+        const pending = findPendingReply(msgMap);
+        if (pending) resumePendingReply(convId, pending, dbToken);
         setShowMobileMenu(false);
         // An archived chat is not in the list: fetch its row so its own mode
         // is used for the header, the URL and any reply sent from here.
@@ -927,6 +935,50 @@ export default function App({ routeMode = "default" }) {
 
   const generateId = () => Math.random().toString(36).substring(2, 15);
 
+  // ---------------------------------------------------------------------
+  // Self-healing sends (lib/chatSend.js + lib/resilience.js)
+  // ---------------------------------------------------------------------
+
+  // One connectivity watcher for the page, created lazily (never during SSR).
+  // The recovery loop waits on it instead of firing requests into a radio that
+  // is down: "send, then the internet drops for 20 seconds" resumes the moment
+  // the browser reports `online`, rather than exhausting its retries meanwhile.
+  const connectionRef = useRef(null);
+  // botMsgId -> AbortController of the send currently recovering, so a bubble's
+  // Stop button cancels exactly its own retry loop.
+  const recoveryRef = useRef(new Map());
+
+  const getConnection = () => {
+    if (typeof window === "undefined") return null;
+    if (!connectionRef.current) {
+      connectionRef.current = createConnectionMonitor({ target: window });
+    }
+    return connectionRef.current;
+  };
+
+  useEffect(() => () => {
+    recoveryRef.current.forEach((controller) => controller.abort());
+    recoveryRef.current.clear();
+    connectionRef.current?.dispose();
+    connectionRef.current = null;
+  }, []);
+
+  // Stop auto-retrying one reply. The message stays as it is (partial text and
+  // the diagnostic panel), and the reply is usually still saved server-side —
+  // reopening the conversation shows it.
+  const handleStopRecovery = useCallback((replyId) => {
+    recoveryRef.current.get(replyId)?.abort();
+  }, []);
+
+  // Every failed attempt is logged with its full report before the loop retries,
+  // so the browser console holds one line per attempt under the same requestId.
+  const logSendDiagnostic = (diagnostic, meta) => {
+    const attempt = meta?.attempt ? ` (attempt ${meta.attempt})` : "";
+    console.error(
+      `[chat-diagnostic] ${diagnostic.requestId}${attempt}\n${diagnostic.report || formatDiagnosticReport(diagnostic)}`
+    );
+  };
+
   const sendMessage = async (text = null) => {
     if (!text?.trim() || !settings.dbToken) {
       if (!settings.dbToken) alert("Please authenticate first.");
@@ -963,11 +1015,12 @@ export default function App({ routeMode = "default" }) {
     const parentId = currentId;
     const userMsgId = generateId();
     const botMsgId = generateId();
-    // One id for the whole send attempt: sent as x-request-id to every stage
-    // and echoed back by the server, so the diagnostic panel on the failed
-    // bubble and the server log lines share it (see lib/diagnostics.js).
+    // One id for the whole send, retries included: sent as x-request-id to every
+    // stage and echoed back by the server, so the diagnostic panel on a failed
+    // bubble and the server log lines share it (see lib/diagnostics.js). When a
+    // send self-heals, the attempts appear in the logs under this one id, which
+    // is what makes "it retried three times and then worked" traceable.
     const requestId = createRequestId("chat");
-    const sendStartedAt = Date.now();
     const diagContext = {
       requestId,
       conversationId: convId,
@@ -1036,64 +1089,52 @@ export default function App({ routeMode = "default" }) {
     diagContext.messageChars = messageChars;
     const MAX_PAYLOAD_BYTES = 4000000;
 
-    try {
-      if (payloadBytes > MAX_PAYLOAD_BYTES) {
-        throw diagnosticError(buildDiagnostic({
-          stage: "validate-payload",
-          endpoint: "/api/chat",
-          method: "POST",
-          status: 413,
-          payloadBytes,
-          messageChars,
-          durationMs: 0,
-          ...diagContext,
-          error: new Error(
-            `Message too large to send: the request would be ${(payloadBytes / 1024).toFixed(0)} KB (limit ~${(MAX_PAYLOAD_BYTES / 1024).toFixed(0)} KB). The full conversation history is re-sent with every message — split the pasted text across several messages or start a new chat.`
-          ),
-        }));
-      }
-      // Every stage below is timed and, on failure, readErrorBody() captures
-      // the server's error body BEFORE throwing a DiagnosticError carrying
-      // stage + status + requestId. That replaces the old opaque
-      // "Server returned status 500" / "Stream returned status 500" lines,
-      // which discarded everything needed to debug the failure.
-      if (isNewConv) {
-        const stageStartedAt = Date.now();
-        const convRes = await timedFetch("/api/conversations", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-db-token": settings.dbToken,
-            "x-request-id": requestId,
-            // Unlock header kept from the computer-only gate; the server-side
-            // check is currently disabled (see lib/desktopGate.js).
-            ...randomModeHeaders(conversationMode, isComputer),
-          },
-          body: JSON.stringify({ id: convId, title, mode: conversationMode }),
-        }, {
-          timeoutMs: 30000,
-          diagnostic: { stage: "create-conversation", endpoint: "/api/conversations", method: "POST", ...diagContext },
-        });
-        if (!convRes.ok) {
-          const serverDetail = await readErrorBody(convRes);
-          throw diagnosticError(buildDiagnostic({
-            stage: "create-conversation",
-            endpoint: "/api/conversations",
-            method: "POST",
-            status: convRes.status,
-            statusText: convRes.statusText,
-            serverDetail,
-            serverRequestId: serverDetail?.requestId || convRes.headers.get("x-request-id"),
-            durationMs: Date.now() - stageStartedAt,
-            ...diagContext,
-            error: new Error(`Server returned status ${convRes.status}`),
-          }));
-        }
-      }
-
-      const postStartedAt = Date.now();
-      const response = await timedFetch("/api/chat", {
+    // ---------------------------------------------------------------------
+    // Self-healing send.
+    //
+    // The stages themselves (POST /api/conversations, POST /api/chat,
+    // GET /api/chatstream, the SSE read) now live in lib/chatSend.js, which
+    // wraps them in the recovery loop driven by lib/resilience.js. From here
+    // it looks like one await: a temporary internet loss, a killed HTTP stream
+    // or a 502 from a restarting deployment reconnects by itself every few
+    // seconds instead of ending the message and asking the user to refresh —
+    // the reply is normally still being generated server-side, and resuming
+    // picks it up.
+    //
+    // This block keeps only what belongs to the page: the local payload guard,
+    // the headers/ids, and turning the result into message state.
+    // ---------------------------------------------------------------------
+    if (payloadBytes > MAX_PAYLOAD_BYTES) {
+      const diagnostic = buildDiagnostic({
+        stage: "validate-payload",
+        endpoint: "/api/chat",
         method: "POST",
+        status: 413,
+        ...diagContext,
+        error: new Error(
+          `Message too large to send: the request would be ${(payloadBytes / 1024).toFixed(0)} KB (limit ~${(MAX_PAYLOAD_BYTES / 1024).toFixed(0)} KB). The full conversation history is re-sent with every message — split the pasted text across several messages or start a new chat.`
+        ),
+      });
+      logSendDiagnostic(diagnostic);
+      setMessages((prev) => attachReplyDiagnostic(
+        updateReplyContent(prev, botMsgId, () => `⚠️ **Failed to send message.**\n\n${summarizeDiagnostic(diagnostic)}`),
+        botMsgId,
+        diagnostic
+      ));
+      return;
+    }
+
+    const abort = new AbortController();
+    recoveryRef.current.set(botMsgId, abort);
+
+    // deliverSend handles its own failures; this catch is only for a bug in the
+    // recovery layer itself. Without it an unexpected throw would leave the
+    // bubble at *(typing...)* forever — the one outcome worse than an error.
+    let result;
+    try {
+      result = await deliverSend({
+        ids: { requestId, conversationId: convId, userMsgId, botMsgId },
+        context: diagContext,
         headers: {
           "Content-Type": "application/json",
           "x-db-token": settings.dbToken,
@@ -1101,246 +1142,139 @@ export default function App({ routeMode = "default" }) {
           ...randomModeHeaders(conversationMode, isComputer),
         },
         body: chatBody,
-      }, {
-        // /api/chat returns as soon as the messages are saved; generation
-        // continues in the background and arrives over the stream. Large
-        // pastes get longer to upload (30s is plenty for small messages,
-        // tight for 1 MB+ on a slow connection).
-        timeoutMs: payloadBytes > 500000 ? 90000 : 30000,
-        diagnostic: { stage: "post-chat", endpoint: "/api/chat", method: "POST", ...diagContext },
+        conversation: isNewConv ? { id: convId, title, mode: conversationMode } : null,
+        // Honour the bubble's Stop button: an in-flight fetch or a backoff sleep
+        // gives up immediately instead of waiting out its timeout.
+        fetchImpl: (url, options, opts) => timedFetch(url, { ...options, signal: abort.signal }, opts),
+        connection: getConnection(),
+        signal: abort.signal,
+        // Streamed text replaces the bubble content as it arrives. No scroll
+        // hijacking: the user may be reading earlier messages while this one
+        // streams.
+        onContent: (text) => setMessages((prev) => updateReplyContent(prev, botMsgId, () => text)),
+        onRecovery: (status) => setMessages((prev) => setReplyRecovery(prev, botMsgId, status)),
+        onDiagnostic: (diagnostic, meta) => logSendDiagnostic(diagnostic, meta),
       });
-
-      if (!response.ok) {
-        const serverDetail = await readErrorBody(response);
-        throw diagnosticError(buildDiagnostic({
-          stage: serverDetail?.parsed?.stage || "post-chat",
-          endpoint: "/api/chat",
-          method: "POST",
-          status: response.status,
-          statusText: response.statusText,
-          serverDetail,
-          serverRequestId: serverDetail?.requestId || response.headers.get("x-request-id"),
-          durationMs: Date.now() - postStartedAt,
-          ...diagContext,
-          error: new Error(`Server returned status ${response.status}`),
-        }));
-      }
-
-      // The reply was generated with the model currently saved in Redis (the
-      // user can change it at any time, including from another device), so pin
-      // that model on this bot message — not the tab's possibly stale value.
-      // Opening the stream first keeps the subscription timing unchanged while
-      // the small JSON body is read.
-      const chatResultPromise = response.json().catch(() => null);
-
-      const openStartedAt = Date.now();
-      const streamRes = await timedFetch(`/api/chatstream?id=${encodeURIComponent(botMsgId)}`, {
-        headers: {
-          "x-db-token": settings.dbToken,
-          Accept: "text/event-stream",
-          "x-request-id": requestId,
-        },
-      }, {
-        timeoutMs: 30000,
-        diagnostic: { stage: "open-stream", endpoint: "/api/chatstream", method: "GET", ...diagContext },
-      });
-
-      if (!streamRes.ok || !streamRes.body) {
-        const serverDetail = streamRes.ok ? null : await readErrorBody(streamRes);
-        throw diagnosticError(buildDiagnostic({
-          stage: serverDetail?.parsed?.stage || "open-stream",
-          endpoint: "/api/chatstream",
-          method: "GET",
-          status: streamRes.status,
-          statusText: streamRes.statusText,
-          serverDetail,
-          serverRequestId: serverDetail?.requestId || streamRes.headers.get("x-request-id"),
-          durationMs: Date.now() - openStartedAt,
-          ...diagContext,
-          error: new Error(
-            streamRes.body
-              ? `Stream returned status ${streamRes.status}`
-              : `Stream returned status ${streamRes.status} with no response body`
-          ),
-        }));
-      }
-
-      chatResultPromise.then((chatResult) => {
-        const replyModel = chatResult?.model;
-        if (replyModel) {
-          setMessages((prev) => updateReplyModel(prev, botMsgId, replyModel));
-        }
-      });
-
-      // Keep the text with its stream so switching away and back between
-      // chunks doesn't lose the prefix of an in-progress reply.
-      let streamedText = "";
-      const reader = streamRes.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let chunksReceived = 0;
-      let bytesReceived = 0;
-      let serverDiagnostic = null;
-      const streamStartedAt = Date.now();
-      let lastDataAt = streamStartedAt;
-      // The server heartbeats every 15s, so heartbeat bytes alone must not
-      // reset this: it bounds the gap between actual reply chunks (and the
-      // first chunk). 180s matches the LLM timeout in lib/llm.js; past it the
-      // stream is almost certainly wedged (e.g. the finishing [DONE] was
-      // published before this client subscribed) rather than merely slow.
-      const DATA_IDLE_TIMEOUT_MS = 180000;
-
-      const readNext = async () => {
-        const remaining = Math.max(1, DATA_IDLE_TIMEOUT_MS - (Date.now() - lastDataAt));
-        let timer = null;
-        const timeoutPromise = new Promise((_, reject) => {
-          timer = setTimeout(() => {
-            reject(Object.assign(
-              new Error(`No stream data for ${Math.round(DATA_IDLE_TIMEOUT_MS / 1000)}s (last chunk ${chunksReceived}, ${streamedText.length} chars received).`),
-              { name: "AbortError" }
-            ));
-          }, remaining);
-        });
-        try {
-          return await Promise.race([reader.read(), timeoutPromise]);
-        } finally {
-          clearTimeout(timer);
-        }
-      };
-
-      try {
-        while (true) {
-          const { done, value } = await readNext();
-          if (done) break;
-          bytesReceived += value?.byteLength || 0;
-          buffer += decoder.decode(value, { stream: true });
-          const events = buffer.split("\n\n");
-          buffer = events.pop() || "";
-
-          for (const event of events) {
-            const lines = event.split("\n");
-            const dataLines = lines
-              .filter((line) => line.startsWith("data:"))
-              .map((line) => line.slice(5).trimStart());
-            // Comment frames (: ready / : ping) and nameless keepalives land here.
-            if (dataLines.length === 0) continue;
-            const raw = dataLines.join("\n");
-            let parsed;
-            try {
-              parsed = JSON.parse(raw);
-            } catch (parseErr) {
-              throw diagnosticError(buildDiagnostic({
-                stage: "read-stream",
-                endpoint: "/api/chatstream",
-                method: "GET",
-                status: streamRes.status,
-                durationMs: Date.now() - streamStartedAt,
-                chunksReceived,
-                bytesReceived,
-                ...diagContext,
-                error: parseErr,
-                extra: { rawChunk: truncate(raw, 500), streamedChars: streamedText.length },
-              }));
-            }
-            if (parsed && typeof parsed === "object" && parsed.__diagnostic) {
-              // Structured failure from the server (LLM error, subscribe
-              // failure, stream timeout): keep partial text, attach panel.
-              serverDiagnostic = buildDiagnostic({
-                error: diagnosticError(parsed.__diagnostic),
-                chunksReceived,
-                bytesReceived,
-                durationMs: Date.now() - streamStartedAt,
-                ...diagContext,
-              });
-              continue;
-            }
-            if (parsed && typeof parsed === "object") {
-              throw diagnosticError(buildDiagnostic({
-                stage: "read-stream",
-                endpoint: "/api/chatstream",
-                method: "GET",
-                status: streamRes.status,
-                durationMs: Date.now() - streamStartedAt,
-                chunksReceived,
-                bytesReceived,
-                ...diagContext,
-                error: new Error("Unexpected non-text stream chunk."),
-                extra: { rawChunk: truncate(raw, 500), streamedChars: streamedText.length },
-              }));
-            }
-            streamedText += typeof parsed === "string" ? parsed : String(parsed ?? "");
-            chunksReceived += 1;
-            lastDataAt = Date.now();
-            const content = streamedText;
-            setMessages((prev) => updateReplyContent(prev, botMsgId, () => content));
-          }
-        }
-
-        if (serverDiagnostic) {
-          console.error(
-            `[chat-diagnostic] ${serverDiagnostic.requestId}\n${serverDiagnostic.report || formatDiagnosticReport(serverDiagnostic)}`
-          );
-          const summary = summarizeDiagnostic(serverDiagnostic);
-          setMessages((prev) => attachReplyDiagnostic(
-            updateReplyContent(prev, botMsgId, (content) =>
-              content || streamedText || `⚠️ **Failed to send message.**\n\n${summary}`
-            ),
-            botMsgId,
-            serverDiagnostic
-          ));
-        }
-      } catch (error) {
-        try { await reader.cancel(); } catch { /* already closed */ }
-        const diagnostic = buildDiagnostic({
-          error,
-          stage: "read-stream",
-          endpoint: "/api/chatstream",
-          method: "GET",
-          status: streamRes.status,
-          durationMs: Date.now() - streamStartedAt,
-          chunksReceived,
-          bytesReceived,
-          ...diagContext,
-          extra: {
-            streamedChars: streamedText.length,
-            ...(error?.diagnostic?.extra || {}),
-          },
-        });
-        console.error(
-          `[chat-diagnostic] ${diagnostic.requestId}\n${diagnostic.report || formatDiagnosticReport(diagnostic)}`
-        );
-        const summary = summarizeDiagnostic(diagnostic);
-        setMessages((prev) => attachReplyDiagnostic(
-          updateReplyContent(prev, botMsgId, (content) =>
-            content || streamedText || `⚠️ **Failed to send message.**\n\n${summary}`
-          ),
-          botMsgId,
-          diagnostic
-        ));
-      }
-    } catch (error) {
+    } catch (unexpected) {
+      recoveryRef.current.delete(botMsgId);
       const diagnostic = buildDiagnostic({
-        error,
-        stage: error?.diagnostic?.stage || "send",
-        endpoint: error?.diagnostic?.endpoint || "",
-        method: error?.diagnostic?.method || "",
-        durationMs: Date.now() - sendStartedAt,
+        stage: "recovery",
+        endpoint: "/api/chat",
+        method: "POST",
         ...diagContext,
+        error: unexpected,
       });
-      console.error(
-        `[chat-diagnostic] ${diagnostic.requestId}\n${diagnostic.report || formatDiagnosticReport(diagnostic)}`
-      );
-      const summary = summarizeDiagnostic(diagnostic);
-      setMessages((prev) => attachReplyDiagnostic(
-        updateReplyContent(prev, botMsgId, (content) =>
-          content
-            ? `${content}\n\n⚠️ **Failed to send message.**\n\n${summary}`
-            : `⚠️ **Failed to send message.**\n\n${summary}`
+      logSendDiagnostic(diagnostic);
+      applySendResult(botMsgId, {
+        ok: false,
+        text: "",
+        attempts: 1,
+        recovered: false,
+        cancelled: false,
+        diagnostic,
+      });
+      return;
+    }
+
+    recoveryRef.current.delete(botMsgId);
+    applySendResult(botMsgId, result);
+    if (result.recovered && result.ok) {
+      // Reached here only after at least one automatic retry: the reply is
+      // complete and the bubble no longer looks like a failure — which is the
+      // whole point of the recovery loop (no manual refresh).
+      console.info(`[chat-recovery] ${requestId} recovered after ${result.attempts} attempts`);
+    }
+  };
+
+  // Write the outcome of a send — or of resuming an in-progress reply — back
+  // into message state: streamed text in the bubble, the retry note cleared, and
+  // a diagnostic (plus the failure line) only when recovery truly gave up. While
+  // retries are running the bubble keeps its partial text and the retry note, and
+  // looks like a normal in-progress reply, which is the whole point.
+  const applySendResult = (botMsgId, result, { kind = "send" } = {}) => {
+    if (result.model) {
+      setMessages((prev) => updateReplyModel(prev, botMsgId, result.model));
+    }
+    const finalText = result.text || "";
+    setMessages((prev) => {
+      let next = prev;
+      if (finalText) next = updateReplyContent(next, botMsgId, () => finalText);
+      next = setReplyRecovery(next, botMsgId, null);
+      if (result.ok) return next;
+      const summary = summarizeDiagnostic(result.diagnostic);
+      const note = result.cancelled
+        ? "⏹️ **Stopped retrying.** The reply may have been saved anyway — reopen this chat to check."
+        : kind === "resume"
+          ? "⚠️ **This reply never arrived.** The server kept generating but the stream stayed empty."
+          : result.attempts > 1
+            ? `⚠️ **Failed to send message after ${result.attempts} attempts.**\n\n${summary}`
+            : `⚠️ **Failed to send message.**\n\n${summary}`;
+      return attachReplyDiagnostic(
+        updateReplyContent(next, botMsgId, (content) =>
+          content ? `${content}\n\n${note}` : note
         ),
         botMsgId,
-        diagnostic
-      ));
+        result.diagnostic
+      );
+    });
+  };
+
+  // ---------------------------------------------------------------------
+  // Resuming a reply that is still being generated.
+  //
+  // POST /api/chat saves an empty assistant placeholder and generates in the
+  // background, so a reply can outlive the tab that asked for it: after a
+  // refresh, a second device, or a closed tab the bubble would otherwise sit at
+  // *(typing...)* forever. Opening its stream fixes that by itself — /api/chatstream
+  // replays the finished reply from `msgdone:<id>`, or subscribes to what is
+  // left of it — through the same recovery loop a send uses.
+  // ---------------------------------------------------------------------
+  const RESUMABLE_WINDOW_MS = 5 * 60 * 1000;
+
+  const findPendingReply = (msgMap) => {
+    const waiting = Object.values(msgMap).filter(
+      (m) => m && m.role === "assistant" && !m.content
+    );
+    if (!waiting.length) return null;
+    const newest = waiting.reduce((a, b) =>
+      Number(a.created_at || 0) >= Number(b.created_at || 0) ? a : b
+    );
+    // Anything older than the window is a reply whose generation died with the
+    // server. Reopening its stream would only end in a timeout, so leave it.
+    return Date.now() - Number(newest.created_at || 0) < RESUMABLE_WINDOW_MS ? newest : null;
+  };
+
+  const resumePendingReply = async (convId, msg, dbToken) => {
+    if (!msg?.id || recoveryRef.current.has(msg.id)) return; // already recovering in this tab
+    const abort = new AbortController();
+    recoveryRef.current.set(msg.id, abort);
+    const requestId = createRequestId("resume");
+    let result;
+    try {
+      result = await deliverSend({
+        ids: { requestId, conversationId: convId, userMsgId: msg.parent_id, botMsgId: msg.id },
+        context: { model: msg.model || settings.model, mode: getConversationMode(convId) },
+        headers: { "x-db-token": dbToken, "x-request-id": requestId },
+        resumeOnly: true,
+        // Watching someone else's reply is less patient than sending one: three
+        // quiet connections and the bubble goes back to being an empty message.
+        policy: { maxAttempts: 3, baseDelayMs: 1500, dataIdleTimeoutMs: 90000 },
+        fetchImpl: (url, options, opts) => timedFetch(url, { ...options, signal: abort.signal }, opts),
+        connection: getConnection(),
+        signal: abort.signal,
+        onContent: (text) => setMessages((prev) => updateReplyContent(prev, msg.id, () => text)),
+        onRecovery: (status) => setMessages((prev) => setReplyRecovery(prev, msg.id, status)),
+        onDiagnostic: (diagnostic, meta) => logSendDiagnostic(diagnostic, meta),
+      });
+    } catch (unexpected) {
+      recoveryRef.current.delete(msg.id);
+      // A broken resume leaves the bubble exactly as it was loaded rather than
+      // half-written: the reply is on the server either way.
+      console.error(`[chat-recovery] ${requestId} resume failed`, unexpected);
+      return;
     }
+    recoveryRef.current.delete(msg.id);
+    applySendResult(msg.id, result, { kind: "resume" });
   };
 
   const handleCopy = (text) => navigator.clipboard.writeText(text);
@@ -1730,6 +1664,7 @@ export default function App({ routeMode = "default" }) {
                     readOnly={randomReadOnly}
                     isEditing={editing?.id === msg.id}
                     onEdit={startEdit}
+                    onStopRecovery={handleStopRecovery}
                   />
                 );
               })}

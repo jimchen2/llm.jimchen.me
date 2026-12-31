@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { updateReplyContent, updateReplyModel, attachReplyDiagnostic } from '../lib/replyContent.js';
+import {
+  setReplyRecovery, updateReplyContent, updateReplyModel, attachReplyDiagnostic } from '../lib/replyContent.js';
 
 test('late reply updates leave a different conversation or new chat untouched', () => {
   for (const view of [{ replyB: { content: 'B is streaming' } }, {}]) {
@@ -56,4 +57,21 @@ test('attachReplyDiagnostic pins the diagnostic to the matching reply only', () 
   assert.strictEqual(attachReplyDiagnostic(view, 'missing', diagnostic), view);
   assert.strictEqual(attachReplyDiagnostic(view, 'reply', null), view);
   assert.strictEqual(attachReplyDiagnostic(result, 'reply', diagnostic), result);
+});
+
+test('setReplyRecovery tracks and clears a retry without touching content', () => {
+  const messages = { b1: { id: 'b1', role: 'assistant', content: 'partial' } };
+  const status = { phase: 'retrying', attempt: 1, total: 6, message: 'Stream dropped' };
+
+  const withStatus = setReplyRecovery(messages, 'b1', status);
+  assert.deepEqual(withStatus.b1.recovery, status);
+  assert.equal(withStatus.b1.content, 'partial', 'the streamed text stays put');
+  assert.equal(messages.b1.recovery, undefined, 'the input map is never mutated');
+
+  assert.equal(setReplyRecovery(withStatus, 'b1', status), withStatus, 'same object: no change');
+  const cleared = setReplyRecovery(withStatus, 'b1', null);
+  assert.equal('recovery' in cleared.b1, false);
+  assert.equal(cleared.b1.content, 'partial');
+  assert.equal(setReplyRecovery(messages, 'b1', null), messages, 'nothing to clear');
+  assert.equal(setReplyRecovery(messages, 'ghost', status), messages, 'missing reply: untouched');
 });

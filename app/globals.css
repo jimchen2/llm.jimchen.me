@@ -78,6 +78,53 @@ html, body {
   overflow-y: auto;
 }
 
+/* Self-healing retry (lib/resilience.js): shown on a reply whose send dropped
+   and is reconnecting on its own. Deliberately calm and un-red — this bubble is
+   recovering, not failed. */
+.message-recovery {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.6rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px dashed rgba(0, 0, 0, 0.25);
+  border-radius: 0.5rem;
+  background: rgba(255, 190, 60, 0.14);
+  font-size: 0.85rem;
+}
+html[data-theme="telegram-dark"] .chat-app-root .message-recovery,
+html[data-theme="brutalist-dark"] .chat-app-root .message-recovery {
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 190, 60, 0.12);
+}
+.message-recovery-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: #e0952a;
+  flex-shrink: 0;
+  animation: message-recovery-pulse 1.2s ease-in-out infinite;
+}
+@keyframes message-recovery-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .message-recovery-dot { animation: none; opacity: 0.9; }
+}
+.message-recovery-text { flex: 1 1 auto; min-width: 0; }
+.message-recovery-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+  font-size: 0.78rem;
+}
+.message-recovery-stop {
+  padding: 0 0.25rem;
+  font-size: 0.8rem;
+  text-decoration: underline;
+}
+
 .markdown-body p, 
 .markdown-body ul, 
 .markdown-body ol, 
