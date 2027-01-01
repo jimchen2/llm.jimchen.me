@@ -9,6 +9,12 @@ import MessageNode from "../components/MessageNode";
 import ChatAvatar from "../components/ChatAvatar";
 import { updateReplyContent, updateReplyModel, attachReplyDiagnostic } from "../lib/replyContent";
 import {
+  mergeStreamChunk,
+  parseSseFrame,
+  shouldRetryStreamFailure,
+  streamReconnectDelayMs,
+} from "../lib/streamReconnect";
+import {
   buildDiagnostic,
   createRequestId,
   diagnosticError,
@@ -47,6 +53,19 @@ import {
 
 // Placeholder sent in x-db-token while the server runs in test mode (TEST_MODE=true).
 const TEST_MODE_TOKEN = "test-mode";
+
+// Sleep between stream reconnect attempts, but wake up immediately when the
+// browser comes back online so recovery after a network drop feels instant.
+const waitBeforeReconnect = (ms) => new Promise((resolve) => {
+  let timer = null;
+  const wake = () => {
+    if (timer) clearTimeout(timer);
+    if (typeof window !== "undefined") window.removeEventListener("online", wake);
+    resolve();
+  };
+  timer = setTimeout(wake, ms);
+  if (typeof window !== "undefined") window.addEventListener("online", wake, { once: true });
+});
 
 // The prompt composer at the bottom of the chat. Its unsent text is the
 // one unified draft (see lib/drafts): the same text in every chat, mode and
@@ -1133,38 +1152,6 @@ export default function App({ routeMode = "default" }) {
       // the small JSON body is read.
       const chatResultPromise = response.json().catch(() => null);
 
-      const openStartedAt = Date.now();
-      const streamRes = await timedFetch(`/api/chatstream?id=${encodeURIComponent(botMsgId)}`, {
-        headers: {
-          "x-db-token": settings.dbToken,
-          Accept: "text/event-stream",
-          "x-request-id": requestId,
-        },
-      }, {
-        timeoutMs: 30000,
-        diagnostic: { stage: "open-stream", endpoint: "/api/chatstream", method: "GET", ...diagContext },
-      });
-
-      if (!streamRes.ok || !streamRes.body) {
-        const serverDetail = streamRes.ok ? null : await readErrorBody(streamRes);
-        throw diagnosticError(buildDiagnostic({
-          stage: serverDetail?.parsed?.stage || "open-stream",
-          endpoint: "/api/chatstream",
-          method: "GET",
-          status: streamRes.status,
-          statusText: streamRes.statusText,
-          serverDetail,
-          serverRequestId: serverDetail?.requestId || streamRes.headers.get("x-request-id"),
-          durationMs: Date.now() - openStartedAt,
-          ...diagContext,
-          error: new Error(
-            streamRes.body
-              ? `Stream returned status ${streamRes.status}`
-              : `Stream returned status ${streamRes.status} with no response body`
-          ),
-        }));
-      }
-
       chatResultPromise.then((chatResult) => {
         const replyModel = chatResult?.model;
         if (replyModel) {
@@ -1172,17 +1159,24 @@ export default function App({ routeMode = "default" }) {
         }
       });
 
-      // Keep the text with its stream so switching away and back between
-      // chunks doesn't lose the prefix of an in-progress reply.
+      // Stream the reply with automatic reconnect. POST /api/chat saved the
+      // turn before starting generation, so a fresh GET
+      // /api/chatstream?id=<botMsgId> reattaches to the same reply without
+      // resending the prompt or creating a new turn. The buffer survives
+      // attempts: a `replay` frame (msgdone) replaces it with the full reply,
+      // live chunks append with overlap dedupe.
       let streamedText = "";
-      const reader = streamRes.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
       let chunksReceived = 0;
       let bytesReceived = 0;
       let serverDiagnostic = null;
-      const streamStartedAt = Date.now();
-      let lastDataAt = streamStartedAt;
+      let attempt = 0;
+      let reconnectCount = 0;
+      let lastAttemptError = null;
+      let lastAttemptStatus = null;
+      let finalFailure = null;
+      let finished = false;
+      const streamUrl = `/api/chatstream?id=${encodeURIComponent(botMsgId)}`;
+      const reconnectStartedAt = Date.now();
       // The server heartbeats every 15s, so heartbeat bytes alone must not
       // reset this: it bounds the gap between actual reply chunks (and the
       // first chunk). 180s matches the LLM timeout in lib/llm.js; past it the
@@ -1190,120 +1184,251 @@ export default function App({ routeMode = "default" }) {
       // published before this client subscribed) rather than merely slow.
       const DATA_IDLE_TIMEOUT_MS = 180000;
 
-      const readNext = async () => {
-        const remaining = Math.max(1, DATA_IDLE_TIMEOUT_MS - (Date.now() - lastDataAt));
-        let timer = null;
-        const timeoutPromise = new Promise((_, reject) => {
-          timer = setTimeout(() => {
-            reject(Object.assign(
-              new Error(`No stream data for ${Math.round(DATA_IDLE_TIMEOUT_MS / 1000)}s (last chunk ${chunksReceived}, ${streamedText.length} chars received).`),
-              { name: "AbortError" }
-            ));
-          }, remaining);
-        });
+      while (!finished) {
+        attempt += 1;
+        const attemptStartedAt = Date.now();
+        const controller = new AbortController();
+        let reader = null;
+        let attemptError = null;
+        let attemptStatus = null;
+        let attemptTerminal = false;
+        let closedCleanly = false;
+
         try {
-          return await Promise.race([reader.read(), timeoutPromise]);
-        } finally {
-          clearTimeout(timer);
-        }
-      };
-
-      try {
-        while (true) {
-          const { done, value } = await readNext();
-          if (done) break;
-          bytesReceived += value?.byteLength || 0;
-          buffer += decoder.decode(value, { stream: true });
-          const events = buffer.split("\n\n");
-          buffer = events.pop() || "";
-
-          for (const event of events) {
-            const lines = event.split("\n");
-            const dataLines = lines
-              .filter((line) => line.startsWith("data:"))
-              .map((line) => line.slice(5).trimStart());
-            // Comment frames (: ready / : ping) and nameless keepalives land here.
-            if (dataLines.length === 0) continue;
-            const raw = dataLines.join("\n");
-            let parsed;
-            try {
-              parsed = JSON.parse(raw);
-            } catch (parseErr) {
-              throw diagnosticError(buildDiagnostic({
-                stage: "read-stream",
-                endpoint: "/api/chatstream",
-                method: "GET",
-                status: streamRes.status,
-                durationMs: Date.now() - streamStartedAt,
-                chunksReceived,
-                bytesReceived,
-                ...diagContext,
-                error: parseErr,
-                extra: { rawChunk: truncate(raw, 500), streamedChars: streamedText.length },
-              }));
-            }
-            if (parsed && typeof parsed === "object" && parsed.__diagnostic) {
-              // Structured failure from the server (LLM error, subscribe
-              // failure, stream timeout): keep partial text, attach panel.
-              serverDiagnostic = buildDiagnostic({
-                error: diagnosticError(parsed.__diagnostic),
-                chunksReceived,
-                bytesReceived,
-                durationMs: Date.now() - streamStartedAt,
-                ...diagContext,
-              });
-              continue;
-            }
-            if (parsed && typeof parsed === "object") {
-              throw diagnosticError(buildDiagnostic({
-                stage: "read-stream",
-                endpoint: "/api/chatstream",
-                method: "GET",
-                status: streamRes.status,
-                durationMs: Date.now() - streamStartedAt,
-                chunksReceived,
-                bytesReceived,
-                ...diagContext,
-                error: new Error("Unexpected non-text stream chunk."),
-                extra: { rawChunk: truncate(raw, 500), streamedChars: streamedText.length },
-              }));
-            }
-            streamedText += typeof parsed === "string" ? parsed : String(parsed ?? "");
-            chunksReceived += 1;
-            lastDataAt = Date.now();
-            const content = streamedText;
-            setMessages((prev) => updateReplyContent(prev, botMsgId, () => content));
+          let streamRes = null;
+          try {
+            streamRes = await timedFetch(streamUrl, {
+              headers: {
+                "x-db-token": settings.dbToken,
+                Accept: "text/event-stream",
+                "x-request-id": requestId,
+              },
+              signal: controller.signal,
+            }, {
+              timeoutMs: 30000,
+              diagnostic: { stage: "open-stream", endpoint: "/api/chatstream", method: "GET", ...diagContext },
+            });
+          } catch (err) {
+            attemptError = err;
           }
+
+          if (streamRes) {
+            attemptStatus = streamRes.status;
+            if (!streamRes.ok || !streamRes.body) {
+              const serverDetail = streamRes.ok ? null : await readErrorBody(streamRes);
+              attemptError = diagnosticError(buildDiagnostic({
+                stage: serverDetail?.parsed?.stage || "open-stream",
+                endpoint: "/api/chatstream",
+                method: "GET",
+                status: streamRes.status,
+                statusText: streamRes.statusText,
+                serverDetail,
+                serverRequestId: serverDetail?.requestId || streamRes.headers.get("x-request-id"),
+                durationMs: Date.now() - attemptStartedAt,
+                ...diagContext,
+                error: new Error(
+                  streamRes.body
+                    ? `Stream returned status ${streamRes.status}`
+                    : `Stream returned status ${streamRes.status} with no response body`
+                ),
+              }));
+            } else {
+              reader = streamRes.body.getReader();
+              const decoder = new TextDecoder();
+              let buffer = "";
+              let lastDataAt = Date.now();
+              let sawDoneEvent = false;
+              let sawReplay = false;
+
+              const readNext = async () => {
+                const remaining = Math.max(1, DATA_IDLE_TIMEOUT_MS - (Date.now() - lastDataAt));
+                let timer = null;
+                const timeoutPromise = new Promise((_, reject) => {
+                  timer = setTimeout(() => {
+                    // Abort the wedged HTTP stream so the server unsubscribes
+                    // before we open a replacement.
+                    controller.abort();
+                    reject(Object.assign(
+                      new Error(`No stream data for ${Math.round(DATA_IDLE_TIMEOUT_MS / 1000)}s (last chunk ${chunksReceived}, ${streamedText.length} chars received).`),
+                      { name: "AbortError" }
+                    ));
+                  }, remaining);
+                });
+                try {
+                  return await Promise.race([reader.read(), timeoutPromise]);
+                } finally {
+                  clearTimeout(timer);
+                }
+              };
+
+              while (true) {
+                const { done, value } = await readNext();
+                if (done) {
+                  // `event: done` or a `replay` of msgdone means the reply
+                  // really finished; a bare EOF is a dropped connection.
+                  closedCleanly = sawDoneEvent || sawReplay || Boolean(serverDiagnostic);
+                  break;
+                }
+                bytesReceived += value?.byteLength || 0;
+                buffer += decoder.decode(value, { stream: true });
+                const frames = buffer.split("\n\n");
+                buffer = frames.pop() || "";
+
+                for (const frame of frames) {
+                  const sse = parseSseFrame(frame);
+                  // Comment frames (: ready / : ping) and nameless keepalives.
+                  if (!sse) continue;
+                  const raw = sse.data;
+                  let parsed;
+                  try {
+                    parsed = JSON.parse(raw);
+                  } catch (parseErr) {
+                    attemptTerminal = true;
+                    throw diagnosticError(buildDiagnostic({
+                      stage: "read-stream",
+                      endpoint: "/api/chatstream",
+                      method: "GET",
+                      status: attemptStatus,
+                      durationMs: Date.now() - attemptStartedAt,
+                      chunksReceived,
+                      bytesReceived,
+                      ...diagContext,
+                      error: parseErr,
+                      extra: { rawChunk: truncate(raw, 500), streamedChars: streamedText.length },
+                    }));
+                  }
+                  if (sse.event === "done") {
+                    sawDoneEvent = true;
+                    continue;
+                  }
+                  if (sse.event === "error" && parsed && typeof parsed === "object" && parsed.__diagnostic) {
+                    // Structured failure from the server (LLM error, subscribe
+                    // failure, stream timeout): keep partial text, attach panel.
+                    serverDiagnostic = buildDiagnostic({
+                      error: diagnosticError(parsed.__diagnostic),
+                      chunksReceived,
+                      bytesReceived,
+                      durationMs: Date.now() - attemptStartedAt,
+                      ...diagContext,
+                    });
+                    continue;
+                  }
+                  if (parsed && typeof parsed === "object") {
+                    attemptTerminal = true;
+                    throw diagnosticError(buildDiagnostic({
+                      stage: "read-stream",
+                      endpoint: "/api/chatstream",
+                      method: "GET",
+                      status: attemptStatus,
+                      durationMs: Date.now() - attemptStartedAt,
+                      chunksReceived,
+                      bytesReceived,
+                      ...diagContext,
+                      error: new Error("Unexpected non-text stream chunk."),
+                      extra: { rawChunk: truncate(raw, 500), streamedChars: streamedText.length },
+                    }));
+                  }
+                  const chunk = typeof parsed === "string" ? parsed : String(parsed ?? "");
+                  chunksReceived += 1;
+                  lastDataAt = Date.now();
+                  if (sse.event === "replay") {
+                    // Authoritative finished reply from msgdone: replace, never append.
+                    streamedText = chunk;
+                    sawReplay = true;
+                  } else {
+                    streamedText = mergeStreamChunk(streamedText, chunk);
+                  }
+                  const content = streamedText;
+                  setMessages((prev) => updateReplyContent(prev, botMsgId, () => content));
+                }
+              }
+            }
+          }
+        } catch (err) {
+          attemptError = err?.diagnostic
+            ? err
+            : diagnosticError(buildDiagnostic({
+                error: err,
+                stage: "read-stream",
+                endpoint: "/api/chatstream",
+                method: "GET",
+                status: attemptStatus,
+                durationMs: Date.now() - attemptStartedAt,
+                chunksReceived,
+                bytesReceived,
+                ...diagContext,
+                extra: {
+                  streamedChars: streamedText.length,
+                  ...(err?.diagnostic?.extra || {}),
+                },
+              }));
+        } finally {
+          // Tear down this attempt before opening a replacement so the server
+          // unsubscribes and the two streams cannot overlap.
+          try { controller.abort(); } catch { /* already aborted */ }
+          try { await reader?.cancel(); } catch { /* already closed */ }
         }
 
         if (serverDiagnostic) {
-          console.error(
-            `[chat-diagnostic] ${serverDiagnostic.requestId}\n${serverDiagnostic.report || formatDiagnosticReport(serverDiagnostic)}`
-          );
-          const summary = summarizeDiagnostic(serverDiagnostic);
-          setMessages((prev) => attachReplyDiagnostic(
-            updateReplyContent(prev, botMsgId, (content) =>
-              content || streamedText || `⚠️ **Failed to send message.**\n\n${summary}`
-            ),
-            botMsgId,
-            serverDiagnostic
-          ));
+          finished = true;
+          break;
         }
-      } catch (error) {
-        try { await reader.cancel(); } catch { /* already closed */ }
+        if (attemptTerminal) {
+          finalFailure = attemptError;
+          finished = true;
+          break;
+        }
+        if (!closedCleanly && shouldRetryStreamFailure({
+          attempt,
+          elapsedMs: Date.now() - reconnectStartedAt,
+          // A 200 with no usable body is a broken platform response, not a
+          // terminal HTTP status — treat it like a dropped connection.
+          status: attemptStatus === 200 ? null : attemptStatus,
+        })) {
+          reconnectCount += 1;
+          lastAttemptError = attemptError;
+          lastAttemptStatus = attemptStatus;
+          await waitBeforeReconnect(streamReconnectDelayMs(attempt));
+          continue;
+        }
+        if (!closedCleanly) {
+          finalFailure = attemptError || diagnosticError(buildDiagnostic({
+            error: new Error("Stream closed before the reply finished."),
+            stage: "read-stream",
+            endpoint: "/api/chatstream",
+            method: "GET",
+            durationMs: Date.now() - attemptStartedAt,
+            chunksReceived,
+            bytesReceived,
+            ...diagContext,
+            extra: { streamedChars: streamedText.length },
+          }));
+        }
+        finished = true;
+      }
+
+      if (serverDiagnostic) {
+        console.error(
+          `[chat-diagnostic] ${serverDiagnostic.requestId}\n${serverDiagnostic.report || formatDiagnosticReport(serverDiagnostic)}`
+        );
+        const summary = summarizeDiagnostic(serverDiagnostic);
+        setMessages((prev) => attachReplyDiagnostic(
+          updateReplyContent(prev, botMsgId, (content) =>
+            content || streamedText || `⚠️ **Failed to send message.**\n\n${summary}`
+          ),
+          botMsgId,
+          serverDiagnostic
+        ));
+      } else if (finalFailure) {
         const diagnostic = buildDiagnostic({
-          error,
-          stage: "read-stream",
-          endpoint: "/api/chatstream",
-          method: "GET",
-          status: streamRes.status,
-          durationMs: Date.now() - streamStartedAt,
-          chunksReceived,
-          bytesReceived,
-          ...diagContext,
+          error: finalFailure,
           extra: {
-            streamedChars: streamedText.length,
-            ...(error?.diagnostic?.extra || {}),
+            ...(finalFailure?.diagnostic?.extra || {}),
+            ...(reconnectCount ? {
+              reconnectAttempts: reconnectCount,
+              lastReconnectStatus: lastAttemptStatus,
+              lastReconnectError: lastAttemptError?.message ? truncate(lastAttemptError.message, 300) : null,
+            } : {}),
           },
         });
         console.error(
