@@ -270,6 +270,14 @@ the stream), the live stream retries a rejected `SUBSCRIBE` with backoff
 and keeps polling the finished-reply record, and a transient full Redis no
 longer aborts a generation that is already running.
 
+#### Stream auto-reconnect
+
+`POST /api/chat` saves the user and bot messages before starting generation, so the browser can reattach to the same reply by re-opening `GET /api/chatstream?id=<botMsgId>` — no prompt resend, no duplicate turn, no page refresh:
+
+- The client reconnects automatically when the stream fails to open or drops (network error, 5xx/408/429, premature EOF, or 180s with no reply data). Backoff is exponential 1s → 10s with jitter, woken early by the browser's `online` event, capped at 12 attempts and 330s total.
+- Non-retryable 4xx (bad password, bad request), a structured server diagnostic (LLM error, server stream timeout) and malformed chunks end the reconnect loop and show the usual copyable diagnostic panel; the diagnostic then also records `reconnectAttempts`.
+- `event: replay` replays the authoritative full reply from `msgdone:<id>` (which replaces the client's partial buffer instead of appending), `event: done` marks a clean finish, and overlapping live chunks are deduplicated — so a disconnect at any point cannot duplicate text.
+
 #### Random mode (available on every device, no Redis expiry)
 
 Random mode is a normal mode, **fully usable on every device — phones and

@@ -63,20 +63,25 @@ export async function GET(req) {
 
   let streamController = null;
 
-  const sendDiagnosticEvent = (diagnostic) => {
+  const sendEvent = (event, data) => {
     try {
-      streamController?.enqueue(
-        encoder.encode(`event: error\ndata: ${JSON.stringify({ __diagnostic: diagnostic })}\n\n`)
-      );
+      streamController?.enqueue(encoder.encode(`event: ${event}\ndata: ${data}\n\n`));
     } catch {
       /* stream already gone */
     }
+  };
+
+  const sendDiagnosticEvent = (diagnostic) => {
+    sendEvent('error', JSON.stringify({ __diagnostic: diagnostic }));
   };
 
   const handler = (incomingChannel, message) => {
     if (closed || incomingChannel !== targetChannel) return;
 
     if (message === '[DONE]') {
+      // Explicit end frame: lets a reconnecting client tell a normal finish
+      // from a proxy/platform closing the HTTP stream mid-reply.
+      sendEvent('done', '{}');
       cleanup();
       return;
     }
@@ -114,16 +119,16 @@ export async function GET(req) {
     if (!record || typeof record !== 'object') return;
     // Re-check after the await: a live chunk may have landed meanwhile.
     replayed = true;
-    try {
-      if (!dataSeen && typeof record.content === 'string' && record.content) {
-        streamController?.enqueue(encoder.encode(`data: ${JSON.stringify(record.content)}\n\n`));
-      }
-      if (record.diagnostic) {
-        sendDiagnosticEvent(record.diagnostic);
-      }
-    } catch {
-      /* stream already gone */
+    if (!dataSeen && typeof record.content === 'string' && record.content) {
+      // `replay` is the authoritative full reply from msgdone:<id>. A client
+      // that reconnected with partial text replaces its buffer with this
+      // instead of appending (which would duplicate the prefix).
+      sendEvent('replay', JSON.stringify(record.content));
     }
+    if (record.diagnostic) {
+      sendDiagnosticEvent(record.diagnostic);
+    }
+    sendEvent('done', '{}');
     cleanup();
   };
 
